@@ -1,0 +1,52 @@
+{
+  "name": "leaguedraft",
+  "version": "0.2.2",
+  "description": "LeagueDraft",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit --target es2020 --module nodenext --esModuleInterop --skipLibCheck index.ts",
+    "test:relay": "node --test relay/server.test.js",
+    "build:engine": "esbuild index.ts --platform=node --format=cjs --outfile=dist-engine/engine.js",
+    "start": "npm run build:engine && electron .",
+    "dist": "npm run build:engine && electron-builder --win nsis",
+    "terminal": "tsx index.ts",
+    "relay": "node relay/server.js"
+  },
+  "dependencies": {
+    "league-connect": "^6.0.0-rc13",
+    "qrcode": "^1.5.4",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "build": {
+    "appId": "com.leaguedraft.app",
+    "productName": "LeagueDraft",
+    "files": [
+      "main.js",
+      "preload.js",
+      "remote-client.js",
+      "app.html",
+      "phone.html",
+      "logo.png",
+      "icon.png",
+      "dist-engine/**",
+      "package.json"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

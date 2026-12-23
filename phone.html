@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="referrer" content="no-referrer">
+<title>LeagueDraft</title>
+<link rel="icon" href="/icon.png" type="image/png">
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#080808;
+  --card:#141414;
+  --line:#303030;
+  --text:#f4f4f4;
+  --muted:#aaa;
+  --accent:#eaeaea;
+}
+* { box-sizing:border-box;-webkit-tap-highlight-color:transparent }
+body {
+  margin:0;
+  background:radial-gradient(ellipse at 50% 0%,#202020 0%,transparent 440px),var(--bg);
+  color:var(--text);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-bottom:calc(106px + env(safe-area-inset-bottom));
+}
+header {
+  position:sticky;top:0;z-index:5;
+  padding-top:env(safe-area-inset-top);
+  background:rgba(11,11,11,.94);
+  border-bottom:1px solid var(--line);
+}
+.top { max-width:670px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 15px }
+.brand { display:flex;align-items:center;gap:9px;min-width:0 }
+.brand img { display:block;width:36px;height:36px;border-radius:10px;border:1px solid #383838;background:#101010 }
+.brand b { display:block;letter-spacing:-.035em;font-size:17px }
+.connection { display:flex;align-items:center;gap:5px }
+.dot { width:6px;height:6px;border:1px solid #a0a0a0;border-radius:50%;flex:none }
+.dot.on { background:#fff;box-shadow:0 0 7px #ffffff88 }
+#conn { font-size:11px;color:#b5b5b5 }
+.auto { position:relative;display:flex;align-items:center;gap:7px;font-size:11px;color:#c3c3c3;min-height:44px;white-space:nowrap }
+.auto input { appearance:none;margin:0;display:grid;align-items:center;width:34px;height:20px;border:1px solid #606060;border-radius:999px;background:#141414;cursor:pointer }
+.auto input::before { content:"";width:12px;height:12px;margin-left:3px;border-radius:50%;background:#8c8c8c;transition:transform .18s ease }
+.auto input:checked { background:#e7e7e7;border-color:#e7e7e7 }
+.auto input:checked::before { transform:translateX(14px);background:#171717 }
+.auto input:disabled { opacity:.45;cursor:default }
+main { max-width:670px;margin:0 auto;padding:16px }
+.card {
+  min-width:0;margin:0 0 11px;padding:14px;
+  border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(145deg,#1b1b1b,var(--card) 57%);
+  box-shadow:0 8px 22px #0005,inset 0 1px #ffffff09;
+}
+.row { display:flex;align-items:center;justify-content:space-between;gap:8px }
+.label { color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase }
+.muted { color:var(--muted);font-size:13px }
+.big { margin:0;font-size:clamp(22px,6vw,30px);font-weight:650;letter-spacing:-.045em;line-height:1.15 }
+.center { text-align:center;padding:28px 17px }
+.center .muted { max-width:270px;margin:8px auto 0;line-height:1.5 }
+.profile { display:flex;align-items:center;gap:13px;min-height:88px }
+.avatar { width:55px;height:55px;flex:none;border-radius:13px;border:1px solid #484848;background:#262626 }
+.name { font-size:21px;font-weight:650;letter-spacing:-.035em;overflow-wrap:anywhere }
+.profile-ranks { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px }
+.rank { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:5px }
+.rank img { width:30px;height:30px;object-fit:contain;grid-column:2;grid-row:1/3 }
+.rank b { grid-column:1;font-size:12px;overflow-wrap:anywhere }
+.mast { display:flex;gap:8px;overflow-x:auto;padding-top:10px }
+.m { flex:1 0 58px;min-width:0;text-align:center;font-size:11px }
+.m img { width:min(100%,48px);aspect-ratio:1;border:1px solid #414141;border-radius:9px;display:block;margin:0 auto 4px;background:#242424 }
+.m span,.m b { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.m span { color:var(--muted);font-variant-numeric:tabular-nums }
+.btns { display:flex;gap:9px;margin-top:18px }
+button {
+  font:inherit;min-height:44px;padding:10px 12px;border:1px solid #515151;border-radius:10px;
+  color:var(--text);background:#171717;box-shadow:inset 0 1px #ffffff0c;cursor:pointer;
+}
+button:focus-visible,input:focus-visible { outline:2px solid #fff;outline-offset:2px }
+button:active:not(:disabled) { border-color:#fff;box-shadow:0 0 11px #ffffff38 }
+button:disabled { cursor:default;color:#a0a0a0 }
+.btn-ok,.btn-no { font-weight:650;flex:1 }
+.btn-ok,.bar button:not(:disabled) { background:#e9e9e9;border-color:#e9e9e9;color:#141414 }
+.draft-head { display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:8px;align-items:center }
+.draft-head b { display:block;font-size:19px;font-weight:640;letter-spacing:-.04em }
+.pill { grid-column:1/-1;justify-self:start;border:1px solid #3c3c3c;border-radius:999px;padding:3px 8px;color:var(--muted);font-size:11px }
+.pill.active { border-color:#8b8b8b;background:#282828;color:#fff }
+.timer { min-width:49px;padding:2px 6px;border:1px solid #4a4a4a;border-radius:9px;background:#0e0e0e;text-align:center;font-size:24px;font-weight:650;font-variant-numeric:tabular-nums }
+.team { display:flex;gap:5px;overflow-x:auto;margin-top:5px }
+.p { flex:1 0 45px;text-align:center;font-size:10px;color:#bdbdbd }
+.p img,.p .empty { width:39px;height:39px;display:block;margin:0 auto 2px;border:1px solid #3e3e3e;border-radius:9px;background:#242424 }
+.p.me img,.p.me .empty { border-color:var(--accent) }
+.p.dim img { opacity:.45 }
+.bans { display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:10px }
+.bans img { width:24px;height:24px;border:1px solid #4c4c4c;border-radius:5px;filter:grayscale(1);opacity:.8 }
+.search { width:100%;min-height:43px;margin:1px 0 10px;padding:9px 12px;border:1px solid #444;border-radius:10px;background:#131313;color:var(--text);font:inherit }
+.grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px }
+.tile { position:relative;padding:3px;border:1px solid #333;border-radius:9px;background:#141414;box-shadow:none;text-align:center;font-size:10px }
+.tile img { width:100%;aspect-ratio:1;display:block;border-radius:6px;background:#242424 }
+.tile.sel { border-color:#f1f1f1;background:#323232 }
+.tile span { display:block;margin:3px 0 1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.tile.banned img,.tile.taken img,.tile.locked img { filter:grayscale(1);opacity:.34 }
+.tile .ic { position:absolute;top:0;left:0;right:0;display:grid;place-items:center;aspect-ratio:1;font-size:17px;filter:grayscale(1);pointer-events:none }
+.bar {
+  position:fixed;z-index:6;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+  max-width:638px;margin:auto;padding:9px 11px;display:flex;align-items:center;gap:9px;
+  border:1px solid #595959;border-radius:13px;background:rgba(20,20,20,.98);box-shadow:0 -4px 24px #0009;
+}
+.bar .t { flex:1;min-width:0;overflow-wrap:anywhere }
+.bar button { min-width:115px;font-weight:650 }
+.notice,.toast { border:1px solid #737373;border-radius:11px;background:#252525;box-shadow:0 6px 18px #0008;pointer-events:none }
+.notice { position:fixed;top:calc(75px + env(safe-area-inset-top));left:12px;right:12px;z-index:9;max-width:635px;margin:auto;padding:10px 12px;font-weight:600 }
+.toast { position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:10;transform:translateX(-50%);padding:8px 12px;font-size:13px;width:max-content;max-width:90% }
+.toast.err { border-color:#ddd }
+.hidden { display:none }
+.rune { display:flex;gap:9px;align-items:center }
+.rune img { width:38px;height:38px;flex:0 0 auto }
+.rune .txt { flex:1;min-width:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere }
+.rune .txt b { color:var(--text);font-size:13px }
+.rune button { font-weight:650;padding:8px 10px }
+#ch-runes:not(:empty) { margin:0 0 11px }
+@media(prefers-reduced-motion:reduce) { .auto input::before { transition:none } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <img src="/icon.png" alt="">
+      <div><b>LeagueDraft</b><div class="connection"><span class="dot" id="dot"></span><span id="conn" role="status">Bağlanıyor...</span></div></div>
+    </div>
+    <label class="auto">Otomatik kabul <input type="checkbox" id="auto" disabled></label>
+  </div>
+</header>
+<div id="notice" class="notice hidden" role="status"></div>
+<main id="app"></main>
+<div id="bar" class="bar hidden"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script>
+const CD='https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default'
+const $=id=>document.getElementById(id)
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const POS={top:'Üst',jungle:'Orman',middle:'Orta',bottom:'Nişancı',utility:'Destek'}
+const champIcon=id=>`${CD}/v1/champion-icons/${id}.png`
+const img=(src,cls='')=>src?`<img class="${cls}" alt="" loading="lazy" src="${esc(src)}" onerror="this.style.visibility='hidden'">`:''
+
+const remoteMode=Boolean(document.querySelector('meta[name="leaguedraft-relay"]'))
+const storageKey=remoteMode?'ld_internet_code':'ld_code'
+const urlCode=remoteMode?new URLSearchParams(location.hash.slice(1)).get('pair'):new URLSearchParams(location.search).get('code')
+let code=urlCode||''
+try{
+  code=code||localStorage.getItem(storageKey)||''
+  if(code) localStorage.setItem(storageKey,code)
+}catch{}
+if(location.search||location.hash) history.replaceState(null,'','/')
+
+let S=null, recvAt=0, selected=0, runes=null, runesFor='', lastNoticeAt=0, noticeTimer=null
+let checking=false, connected=false, actionPending=false, runePending=false
+let remoteSocket, remoteSequence=0
+const remoteCalls=new Map()
+
+async function api(path,body){
+  if(remoteMode){
+    if(!connected||remoteSocket?.readyState!==WebSocket.OPEN) return {ok:false,msg:'PC ile bağlantı yok'}
+    const id=++remoteSequence
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>{
+        remoteCalls.delete(id)
+        resolve({ok:false,msg:'Cevap alınamadı. Tekrar denemeden önce durumu kontrol et.'})
+      },10000)
+      remoteCalls.set(id,{resolve,timer})
+      remoteSocket.send(JSON.stringify({type:'request',id,route:path,method:body===undefined?'GET':'POST',body}))
+    })
+  }
+  try{
+    const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'x-code':code,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)})
+    return await r.json()
+  }catch{return {ok:false,msg:'PC ile bağlantı yok'}}
+}
+
+function toast(msg,ok=true){
+  const t=$('toast'); t.textContent=msg; t.className='toast'+(ok?'':' err')
+  clearTimeout(toast.t); toast.t=setTimeout(()=>t.className='toast hidden',3500)
+}
+
+function online(on,text){
+  $('dot').className='dot'+(on?' on':'')
+  $('conn').textContent=text||(on?(S&&S.lcu?'PC ve oyun bağlı':'PC bağlı, oyun bekleniyor'):'Bağlanıyor...')
+}
+
+function needPair(msg){
+  online(false,msg)
+  const a=$('app'); a.dataset.mode='plain'
+  a.innerHTML=box('Eşleştirme gerekli',remoteMode
+    ? 'Bilgisayarda LeagueDraft’ın İnternet sekmesindeki QR kodu telefonunun kamerasıyla okut.'
+    : 'Bilgisayarda LeagueDraft’ı aç ve ekrandaki QR kodu telefonunun kamerasıyla okut.')
+}
+
+function acceptState(next){
+  if(next.champSelect?.round!==S?.champSelect?.round||next.champSelect?.actionId!==S?.champSelect?.actionId) selected=0
+  S=next;recvAt=Date.now();connected=true;render()
+}
+
+function connectionLost(){
+  connected=false
+  online(false,'Bağlanıyor...')
+  $('auto').disabled=true
+  $('bar').classList.add('hidden')
+}
+
+function clearPairing(){
+  try{localStorage.removeItem(storageKey)}catch{}
+  code=''
+  needPair('Kod geçersiz')
+}
+
+function connectRemote(){
+  if(!/^[a-f0-9]{64}$/.test(code)) return needPair('Eşleştirme gerekli')
+  const url=new URL('/phone',location.origin)
+  url.protocol=location.protocol==='https:'?'wss:':'ws:'
+  const ws=new WebSocket(url)
+  remoteSocket=ws
+  let watchdog
+  function expectMessage(){
+    clearTimeout(watchdog)
+    watchdog=setTimeout(()=>ws.close(),35000)
+  }
+  expectMessage()
+  ws.onopen=()=>ws.send(JSON.stringify({type:'pair',token:code}))
+  ws.onmessage=e=>{
+    expectMessage()
+    let message
+    try{message=JSON.parse(e.data)}catch{return}
+    if(message?.type==='state'&&message.state) acceptState(message.state)
+    if(message?.type==='result'){
+      const call=remoteCalls.get(message.id)
+      if(!call)return
+      remoteCalls.delete(message.id)
+      clearTimeout(call.timer)
+      call.resolve(message.data||{ok:false,msg:'İşlem sonucu alınamadı'})
+    }
+  }
+  ws.onclose=e=>{
+    clearTimeout(watchdog)
+    connectionLost()
+    S=null;selected=0;runes=null;runesFor=''
+    for(const call of remoteCalls.values()){
+      clearTimeout(call.timer)
+      call.resolve({ok:false,msg:'Bağlantı kesildi. Tekrar denemeden önce durumu kontrol et.'})
+    }
+    remoteCalls.clear()
+    if(e.code===4001)return clearPairing()
+    plain(box('Bilgisayar bekleniyor','LeagueDraft bilgisayarda açık olmalı. Bağlantı otomatik olarak yeniden denenecek.'))
+    setTimeout(connectRemote,4000)
+  }
+}
+
+function connect(){
+  if(remoteMode)return connectRemote()
+  if(!code) return needPair('Eşleştirme gerekli')
+  const es=new EventSource('/events?code='+encodeURIComponent(code))
+  es.onmessage=e=>acceptState(JSON.parse(e.data))
+  es.onerror=async()=>{
+    connectionLost()
+    if(checking) return
+    checking=true
+    try{
+      const r=await fetch('/api/ping',{headers:{'x-code':code}})
+      if(r.status===401){
+        es.close()
+        clearPairing()
+      }else if(r.status===429){
+        es.close()
+        online(false,'Çok fazla yanlış deneme')
+        plain(box('Geçici olarak engellendin','Bir süre bekle veya bilgisayarda Kodu yenile düğmesine basıp yeni QR’ı okut.'))
+      }
+    }catch{}finally{checking=false}
+  }
+}
+
+function box(title,text){return `<section class="card center"><h1 class="big">${esc(title)}</h1>${text?`<p class="muted">${esc(text)}</p>`:''}</section>`}
+function plain(html){const a=$('app');a.dataset.mode='plain';a.innerHTML=html}
+function fmt(n){return Number(n||0).toLocaleString('tr-TR')}
+
+function profileHtml(){
+  const p=S.profile; if(!p) return ''
+  return `<div class="card profile">${img(`${CD}/v1/profile-icons/${p.iconId}.jpg`,'avatar')}
+    <div><div class="name">${esc(p.name)}</div><div class="muted">Seviye ${p.level}</div></div></div>
+  <div class="profile-ranks"><div class="card rank"><span class="label">Solo/Duo</span>${img(p.soloEmblem)}<b>${esc(p.solo)}</b></div>
+    <div class="card rank"><span class="label">Esnek</span>${img(p.flexEmblem)}<b>${esc(p.flex)}</b></div></div>
+  ${p.mastery.length?`<div class="card"><div class="label">En yüksek ustalıklar</div><div class="mast">
+    ${p.mastery.map(m=>`<div class="m">${img(champIcon(m.id))}<b>${esc(m.name)}</b><span>${fmt(m.points)}</span></div>`).join('')}</div></div>`:''}`
+}
+
+function showNotice(){
+  const n=S.notice, el=$('notice')
+  if(!n||n.at===lastNoticeAt) return
+  const age=(S.now-n.at)+(Date.now()-recvAt)
+  lastNoticeAt=n.at
+  if(age>10000) return
+  el.textContent=n.text; el.className='notice '+n.kind
+  clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>el.className='notice hidden',8000)
+}
+
+function render(){
+  if(!S) return
+  $('auto').checked=S.autoAccept
+  $('auto').disabled=!connected
+  online(true)
+  showNotice()
+  $('bar').classList.add('hidden')
+  if(!S.lcu) return plain(box('League Client bekleniyor','PC’de oyunu açıp hesabına giriş yap.'))
+  switch(S.phase){
+    case 'ReadyCheck': return renderReady()
+    case 'ChampSelect': return renderChamp()
+    case 'Matchmaking': return plain(box('Sıradasın','Maç aranıyor...')+profileHtml())
+    case 'Lobby': return plain(box('Lobidesin','Sıraya girince burası güncellenir.')+profileHtml())
+    case 'GameStart': case 'InProgress': return plain(box('Oyundasın','İyi oyunlar! Maç bitince burası güncellenir.'))
+    case 'Reconnect': return plain(box('Oyuna geri dönebilirsin','Maç hâlâ sürüyor.'))
+    case 'WaitingForStats': case 'PreEndOfGame': case 'EndOfGame': return plain(box('Maç bitti','Sonuçlar bekleniyor...')+profileHtml())
+    case 'TerminatedInError': return plain(box('Oyun beklenmedik şekilde kapandı')+profileHtml())
+    default: return plain(profileHtml()||box('Hazır','Profil yükleniyor...'))
+  }
+}
+
+function renderReady(){
+  const resp=S.readyCheck&&S.readyCheck.playerResponse
+  if(resp==='Accepted') return plain(box('Kabul ettin','Diğer oyuncular bekleniyor...'))
+  if(resp==='Declined') return plain(box('Reddettin'))
+  plain(`<section class="card center"><h1 class="big">Maç bulundu!</h1>
+    <div class="btns"><button class="btn-no" onclick="act('decline')" ${actionPending?'disabled':''}>Reddet</button><button class="btn-ok" onclick="act('accept')" ${actionPending?'disabled':''}>Kabul et</button></div></section>`)
+}
+
+async function act(kind){
+  if(!connected||actionPending||S?.phase!=='ReadyCheck') return
+  actionPending=true
+  renderReady()
+  const r=await api('/api/'+kind,{})
+  actionPending=false
+  toast(r.msg||'',r.ok)
+  if(S?.phase==='ReadyCheck') renderReady()
+}
+
+function renderChamp(){
+  const c=S.champSelect; if(!c) return plain(box('Şampiyon seçimi','Yükleniyor...'))
+  const a=$('app')
+  if(a.dataset.mode!=='champ'){
+    a.dataset.mode='champ'
+    a.innerHTML='<div id="ch-head"></div><div id="ch-teams"></div><div id="ch-runes"></div><input id="q" class="search" type="search" aria-label="Şampiyon ara" placeholder="Şampiyon ara…" autocomplete="off"><div id="grid" class="grid"></div>'
+    $('q').addEventListener('input',drawGrid)
+    $('grid').addEventListener('click',e=>{
+      const t=e.target.closest('.tile'); if(!t||t.disabled) return
+      selected=Number(t.dataset.id); drawGrid(); drawBar()
+    })
+  }
+  const turn=c.myTurn?`<span class="pill active">${c.myTurn==='BAN'?'Ban sırası sende':'Seçim sırası sende'}</span>`:'<span class="pill">Sıra sende değil</span>'
+  const stages={PLANNING:'Hazırlık',BAN_PICK:'Ban ve seçim',FINALIZATION:'Son hazırlık',GAME_STARTING:'Oyun başlıyor'}
+  $('ch-head').innerHTML=`<div class="card draft-head"><div><b>Şampiyon seçimi</b><div class="muted">${stages[c.phase]||''}</div></div><div class="timer" id="timer">${c.secondsLeft===null?'∞':c.secondsLeft}</div>${turn}</div>`
+
+  const player=(p,mine)=>{
+    const id=p.championId||(mine?p.intent:0)
+    return `<div class="p ${p.isMe?'me':''} ${p.championId?'':'dim'}">${id?img(champIcon(id)):'<span class="empty"></span>'}<div>${esc(POS[p.position]||'')}</div></div>`
+  }
+  const banRow=(list)=>list.length?list.map(id=>img(champIcon(id))).join(''):'<span class="muted">-</span>'
+  $('ch-teams').innerHTML=`<div class="card"><div class="label">Takımın</div><div class="team">${c.myTeam.map(p=>player(p,true)).join('')}</div>
+    <div class="label" style="margin-top:8px">Rakip takım</div><div class="team">${c.theirTeam.length?c.theirTeam.map(p=>player(p,false)).join(''):'<span class="muted">Henüz görünmüyor</span>'}</div>
+    <div class="bans"><span class="muted">Banların:</span>${banRow(c.myBans)}<span class="muted" style="margin-left:10px">Rakip banı:</span>${banRow(c.theirBans)}</div></div>`
+
+  drawGrid(); drawBar(); drawRunes()
+}
+
+function drawGrid(){
+  const c=S.champSelect; if(!c) return
+  const q=($('q').value||'').trim().toLocaleLowerCase('tr')
+  const list=[...c.grid].sort((x,y)=>x.name.localeCompare(y.name,'tr')).filter(x=>!q||x.name.toLocaleLowerCase('tr').includes(q))
+  $('grid').innerHTML=list.map(x=>{
+    const dis=x.status!=='available'
+    const icon=x.status==='banned'?'✕':x.status==='locked'?'🔒':''
+    return `<button class="tile ${x.status} ${selected===x.id?'sel':''}" data-id="${x.id}" aria-pressed="${selected===x.id}" ${dis?'disabled':''}>${img(champIcon(x.id))}${icon?`<span class="ic" aria-hidden="true">${icon}</span>`:''}<span>${esc(x.name)}</span></button>`
+  }).join('')
+}
+
+function drawBar(){
+  const c=S.champSelect, bar=$('bar')
+  const ch=c&&c.grid.find(x=>x.id===selected)
+  if(!ch||ch.status!=='available'){selected=0;bar.classList.add('hidden');return}
+  const ban=c.myTurn==='BAN'
+  bar.className='bar'
+  bar.innerHTML=`<div class="t"><b>${esc(ch.name)}</b><div class="muted">${c.myTurn?(ban?'Banlamak için onayla':'Kilitlemek için onayla'):'Sıra sende değil'}</div></div>
+    <button ${c.myTurn&&connected&&!actionPending?'':'disabled'} onclick="confirmPick()">${ban?'BANLA':'KİLİTLE'}</button>`
+}
+
+async function confirmPick(){
+  const c=S?.champSelect, id=selected
+  if(!connected||actionPending||!id||!c?.myTurn) return
+  actionPending=true
+  drawBar()
+  const r=await api('/api/pick',{championId:id,actionId:c.actionId,round:c.round})
+  actionPending=false
+  toast(r.msg||'',r.ok)
+  if(r.ok&&selected===id) selected=0
+  if(connected&&S?.champSelect&&$('grid')){drawGrid();drawBar()}
+}
+
+function drawRunes(){
+  const c=S.champSelect, el=$('ch-runes')
+  if(!c||!c.myChampId){el.innerHTML='';return}
+  if(runesFor!==c.runeContext){runes=null;runesFor=c.runeContext}
+  if(!runes){el.innerHTML=`<button style="width:100%" onclick="loadRunes()" ${runePending?'disabled':''}>Rünleri göster</button>`;return}
+  el.innerHTML=`<div class="muted" style="margin:14px 0 6px">${esc(runes.champName)}: önerilen rünler</div>`+runes.cards.map((r,i)=>`
+    <div class="card rune">${img(r.keystoneIcon)}<div class="txt"><b>${esc(r.keystone)}</b> ${esc(r.descriptor?'· '+r.descriptor:'')}<br>
+      ${esc(r.primary)} + ${esc(r.secondary)}<br>${esc(r.main.join(', '))}<br>${esc(r.sub.join(', '))}<br>${esc(r.stats.join(', '))}</div>
+      <button onclick="applyRune(${i})" ${runePending?'disabled':''}>Uygula</button></div>`).join('')
+}
+
+async function loadRunes(){
+  if(!connected||runePending) return
+  runePending=true
+  drawRunes()
+  const r=await api('/api/runes')
+  runePending=false
+  if(!r.ok) toast(r.msg||'Rün önerisi alınamadı',false)
+  if(r.ok&&r.context===S?.champSelect?.runeContext) runes=r
+  if($('ch-runes')) drawRunes()
+}
+async function applyRune(i){
+  if(!connected||runePending||!runes) return
+  runePending=true
+  drawRunes()
+  const r=await api('/api/runes/apply',{index:i,context:runes.context,key:runes.keys[i]})
+  runePending=false
+  toast(r.msg||'',r.ok)
+  if($('ch-runes')) drawRunes()
+}
+
+$('auto').addEventListener('change',async e=>{
+  const r=await api('/api/autoaccept',{value:e.target.checked})
+  if(!r.ok) e.target.checked=S?.autoAccept??false
+  toast(r.msg||'',r.ok)
+})
+
+// Geri sayım (sunucudan gelen süreyi yerelde saydırır)
+setInterval(()=>{
+  const t=$('timer'); if(!t||!S||!S.champSelect) return
+  const sl=S.champSelect.secondsLeft
+  t.textContent=sl===null?'∞':Math.max(0,sl-Math.floor((Date.now()-recvAt)/1000))
+},1000)
+
+connect()
+</script>
+</body>
+</html>

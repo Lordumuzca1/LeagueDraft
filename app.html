@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>LeagueDraft</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://raw.communitydragon.org">
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#080808;
+  --panel:#111111;
+  --line:#2b2b2b;
+  --text:#f5f5f5;
+  --muted:#a9a9a9;
+}
+* { box-sizing:border-box }
+body {
+  margin:0;
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:30px clamp(20px,4vw,58px);
+  background:radial-gradient(ellipse at 10% 0%,#1a1a1a 0%,transparent 54%),var(--bg);
+  color:var(--text);
+  font:14px/1.5 "Segoe UI",system-ui,sans-serif;
+}
+.mist {
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.mist::before,.mist::after {
+  content:"";
+  position:absolute;
+  width:105vw;
+  height:60vh;
+  filter:blur(26px);
+  background:
+    radial-gradient(ellipse 38% 14% at 25% 56%,rgba(255,255,255,.14),transparent 100%),
+    radial-gradient(ellipse 36% 12% at 51% 43%,rgba(255,255,255,.11),transparent 100%),
+    radial-gradient(ellipse 31% 9% at 68% 55%,rgba(255,255,255,.10),transparent 100%),
+    radial-gradient(ellipse 26% 10% at 84% 38%,rgba(255,255,255,.06),transparent 100%);
+  transform-origin:50% 60%;
+}
+.mist::before {
+  left:-22vw;
+  bottom:-27vh;
+  transform:rotate(-18deg);
+  animation:mist-rise 26s ease-in-out infinite alternate;
+}
+.mist::after {
+  right:-26vw;
+  top:5vh;
+  opacity:.62;
+  transform:rotate(26deg);
+  animation:mist-drift 32s ease-in-out infinite alternate;
+}
+@keyframes mist-rise {
+  from { transform:translate(-4vw,2vh) rotate(-18deg) scale(.98);opacity:.56 }
+  to { transform:translate(7vw,-16vh) rotate(-27deg) scale(1.15);opacity:.9 }
+}
+@keyframes mist-drift {
+  from { transform:translate(4vw,2vh) rotate(26deg) }
+  to { transform:translate(-8vw,18vh) rotate(9deg) scale(1.15) }
+}
+h1,h2,p,figure { margin:0 }
+button,input { font:inherit }
+button { cursor:pointer }
+button:disabled { cursor:default;opacity:.5 }
+button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid #fff;outline-offset:3px }
+.dashboard { position:relative;width:min(1080px,100%) }
+.topbar { display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:21px }
+.brand { display:flex;align-items:center;gap:12px }
+.brand img { display:block;width:43px;height:43px;border:1px solid #333;border-radius:13px;background:#111 }
+.brand strong { font-size:23px;font-weight:650;letter-spacing:-.035em }
+.client-status,.phone-status {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  color:#dadada;
+  padding:6px 10px;
+  white-space:nowrap;
+  font-size:12px;
+}
+.dot { width:7px;height:7px;flex:none;border-radius:50%;border:1px solid #8d8d8d }
+.dot.on { background:#ededed;border-color:#ededed;box-shadow:0 0 8px #ffffff77 }
+.win { display:grid;grid-template-columns:minmax(260px,.86fr) minmax(0,1.34fr);gap:18px;align-items:start }
+.panel {
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:22px;
+  background:linear-gradient(143deg,#191919 0%,var(--panel) 50%);
+  box-shadow:0 12px 35px #0005,inset 0 1px #ffffff0a;
+}
+.panel h1 { font-size:23px;font-weight:650;letter-spacing:-.035em;line-height:1.2 }
+.label { color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.11em;text-transform:uppercase }
+.sub { color:var(--muted);font-size:13px;margin-top:5px }
+.pair-modes { display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:17px;padding:4px;background:#090909;border:1px solid var(--line);border-radius:11px }
+.pair-modes button { min-height:34px;padding:5px 9px;border:1px solid transparent;border-radius:7px;background:none;color:var(--muted);font-size:12px }
+.pair-modes button[aria-pressed="true"] { border-color:#494949;background:#2c2c2c;color:#fff;box-shadow:0 2px 6px #0006 }
+.pair-modes button:hover:not([aria-pressed="true"]) { color:#fff;background:#191919 }
+.qr-stage { position:relative;display:grid;place-items:center;margin:14px 0 12px;min-height:214px;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse closest-side,#272727,transparent) }
+.qr-stage::before,.qr-stage::after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:84%;
+  height:51%;
+  border:1px solid #ffffff22;
+  border-radius:50%;
+  transform:rotate(-16deg);
+}
+.qr-stage::after { width:72%;height:67%;transform:rotate(29deg);border-color:#ffffff13 }
+.qr {
+  width:180px;
+  height:180px;
+  display:grid;
+  place-items:center;
+  background:white;
+  color:#252525;
+  border:6px solid #e9e9e9;
+  border-radius:17px;
+  box-shadow:0 0 0 5px #ffffff0e,0 0 40px #ffffff19;
+}
+.qr svg { display:block;width:100%;height:100%;border-radius:11px }
+.qr[data-ready="false"] { border:1px solid #3c3c3c;background:#161616;color:#bdbdbd;box-shadow:0 0 0 5px #ffffff08;font-size:13px;text-align:center;padding:14px }
+.hint { text-align:center;font-weight:600 }
+.addr { margin:5px 0 0;text-align:center;color:var(--muted);font:11px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere }
+.pair-footer { display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:17px;padding-top:14px;border-top:1px solid var(--line) }
+.phone-status { gap:7px;min-width:0;white-space:normal }
+.phone-status b { font-variant-numeric:tabular-nums }
+.text-button { color:#c7c7c7;background:none;border:0;padding:4px 0;font-size:12px;text-align:right }
+.text-button:hover:not(:disabled) { color:#fff;text-decoration:underline }
+.details { display:grid;align-content:start;gap:14px }
+.phase-panel { border-left-color:#646464 }
+.phase { display:block;margin-top:7px;font-size:clamp(22px,3vw,34px);font-weight:640;letter-spacing:-.045em;line-height:1.18;overflow-wrap:anywhere }
+.phase-panel p:empty { display:none }
+.account { display:flex;align-items:center;gap:13px;margin:14px 0 }
+.account img { width:53px;height:53px;border:1px solid #454545;border-radius:13px;background:#181818 }
+.account strong { display:block;color:#fff;font-size:22px;letter-spacing:-.035em;line-height:1.15;overflow-wrap:anywhere }
+.ranks { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px }
+.rank { padding:9px 10px;background:#0d0d0d;border:1px solid var(--line);border-radius:10px;color:#e2e2e2;font-size:12px;overflow-wrap:anywhere }
+.rank span { display:block;color:var(--muted);font-size:11px;margin-bottom:3px }
+.rank img { width:34px;height:34px;object-fit:contain;float:right;margin-left:4px }
+.mastery { display:flex;gap:8px;margin-top:12px }
+.mastery figure { flex:1;min-width:0;font-size:11px;color:#ababab }
+.mastery img { display:block;width:34px;height:34px;border-radius:7px;margin-bottom:4px }
+.mastery figcaption { color:#e5e5e5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.settings { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px }
+.btn {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:45px;padding:8px 10px;text-align:left;color:#e6e6e6;background:#101010;border:1px solid #383838;border-radius:10px;font-size:12px;
+}
+.btn em { color:#a0a0a0;font-style:normal;font-size:10px;font-weight:650;letter-spacing:.03em }
+.btn:hover,.btn.on { background:#202020;border-color:#828282 }
+.btn.on em { color:#fff }
+.remote-form { border-top:1px solid var(--line);padding-top:10px;margin-top:13px;font-size:13px }
+.remote-form summary { cursor:pointer;color:#ccc }
+.remote-form label { display:block;margin-top:9px;color:#bbb }
+.remote-form input { display:block;width:100%;margin-top:4px;padding:8px;border:1px solid #555;border-radius:7px;background:#080808;color:#fff }
+.remote-form button { margin:10px 5px 0 0;border:1px solid #555;border-radius:8px;background:#101010;color:#eee;padding:7px 10px;font-size:12px }
+.remote-form button[type="submit"] { background:#e9e9e9;border-color:#e9e9e9;color:#111;font-weight:650 }
+.toast {
+  position:fixed;z-index:3;left:50%;top:16px;max-width:calc(100% - 24px);
+  transform:translate(-50%,-12px);opacity:0;padding:10px 17px;border:1px solid #737373;border-radius:10px;
+  background:#1a1a1a;box-shadow:0 8px 24px #0009;pointer-events:none;transition:.18s ease;
+}
+.toast.show { opacity:1;transform:translate(-50%,0) }
+@media(max-width:740px) { .win { grid-template-columns:1fr }.dashboard { max-width:520px } }
+@media(prefers-reduced-motion:reduce) {
+  .toast { transition:none }
+  .mist::before,.mist::after { animation:none }
+}
+</style></head>
+<body>
+<div class="mist" aria-hidden="true"></div>
+<main class="dashboard">
+  <header class="topbar">
+    <div class="brand"><img src="icon.png" alt=""><strong>LeagueDraft</strong></div>
+    <div class="client-status" id="lcu" role="status"><span class="dot"></span>League Client bekleniyor</div>
+  </header>
+  <div class="win">
+  <section class="panel">
+  <h1>Telefonunu bağla</h1>
+  <p class="sub">QR kodu kamerayla okut. LeagueDraft telefonunun tarayıcısında açılır.</p>
+  <div class="pair-modes" aria-label="Bağlantı türü">
+    <button id="lanMode" type="button" aria-pressed="true">Aynı Wi-Fi</button>
+    <button id="remoteMode" type="button" aria-pressed="false">İnternet</button>
+  </div>
+  <div class="qr-stage"><div class="qr" id="qr" role="img" aria-label="Telefon eşleştirme QR kodu" data-ready="false"></div></div>
+  <p class="hint" id="pairHint"></p>
+  <p class="addr" id="addr"></p>
+  <div class="pair-footer">
+    <div class="phone-status" id="phoneStatus" role="status"><span class="dot" id="phoneDot"></span><b id="phones">0</b> telefon tarayıcısı bağlı</div>
+    <button class="text-button" id="renew">Kodu yenile</button>
+  </div>
+  <details class="remote-form" id="remoteSettings" hidden>
+    <summary>İnternet bağlantı ayarları</summary>
+    <form id="remoteForm">
+      <label>HTTPS sunucu adresi<input id="remoteAddress" type="url" placeholder="https://draft.ornek.com" required></label>
+      <label>Sunucu anahtarı<input id="remoteToken" type="password" autocomplete="off" spellcheck="false"></label>
+      <button type="submit" id="remoteSave">Bağlan</button>
+      <button type="button" id="remoteOff">Bağlantıyı kaldır</button>
+    </form>
+    <p class="sub" id="remoteMessage" role="status"></p>
+  </details>
+  </section>
+  <div class="details">
+    <section class="panel phase-panel">
+      <h2 class="label">Maç durumu</h2>
+      <strong class="phase" id="phase" aria-live="polite">League Client bekleniyor</strong>
+      <p class="sub" id="notice"></p>
+    </section>
+    <section class="panel">
+      <h2 class="label">League of Legends hesabı</h2>
+      <div id="profile" class="sub">League Client’ı aç ve giriş yap.</div>
+    </section>
+    <section class="panel">
+      <h2 class="label">Ayarlar</h2>
+      <div class="settings">
+        <button class="btn" id="auto">Otomatik kabul <em>KAPALI</em></button>
+        <button class="btn" id="startup">Windows’la başlat <em>KAPALI</em></button>
+      </div>
+    </section>
+  </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id)
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+const CD='https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1'
+const phases={None:'Boşta',Lobby:'Lobide',Matchmaking:'Sırada',ReadyCheck:'Maç bulundu',
+  ChampSelect:'Şampiyon seçimi',GameStart:'Oyun başlıyor',InProgress:'Oyunda',Reconnect:'Yeniden bağlanabilirsin',
+  WaitingForStats:'Maç bitti',PreEndOfGame:'Maç bitti',EndOfGame:'Maç bitti',TerminatedInError:'Oyun kapandı'}
+let profileKey
+let noticeAt=0
+let noticeTimer
+let latest
+let internetMode=false
+let previousPhones
+let qrContent
+function setToggle(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'AÇIK':'KAPALI'}
+function renderProfile(p,connected){
+  const key=JSON.stringify([p,connected])
+  if(key===profileKey) return
+  profileKey=key
+  const el=$('profile')
+  if(!p){el.textContent=connected?'Profil yükleniyor…':'League Client’ı aç ve giriş yap.';return}
+  el.innerHTML=`<div class="account"><img src="${CD}/profile-icons/${Number(p.iconId)}.jpg" alt="">
+    <div><strong>${esc(p.name)}</strong>Seviye ${esc(p.level)}</div></div>
+    <div class="ranks"><div class="rank">${p.soloEmblem?`<img src="${esc(p.soloEmblem)}" alt="">`:''}<span>Solo/Duo</span>${esc(p.solo)}</div>
+    <div class="rank">${p.flexEmblem?`<img src="${esc(p.flexEmblem)}" alt="">`:''}<span>Esnek</span>${esc(p.flex)}</div></div>
+    ${p.mastery.length?`<div class="mastery" aria-label="En yüksek ustalıklar">${p.mastery.map(m=>`<figure>
+      <img src="${CD}/champion-icons/${Number(m.id)}.png" alt=""><figcaption title="${esc(m.name)}">${esc(m.name)}</figcaption>
+      <span>${Number(m.points).toLocaleString('tr-TR')}</span></figure>`).join('')}</div>`:''}`
+}
+function render(s){
+  latest=s
+  const internet=s.internet||{}
+  const qr=internetMode?internet.qr:s.qr
+  const waiting=internetMode?(internet.origin?'Sunucu bekleniyor':'Sunucu ayarlarını gir'):'QR hazır değil'
+  const content=qr||waiting
+  if(content!==qrContent){
+    qrContent=content
+    $('qr').dataset.ready=Boolean(qr)
+    if(qr) $('qr').innerHTML=qr
+    else $('qr').textContent=waiting
+  }
+  $('pairHint').textContent=internetMode?'Farklı ağdan veya mobil veriden bağlan':'Telefon ve bilgisayar aynı ağda olmalı'
+  $('addr').textContent=internetMode
+    ? internet.origin?internet.error||internet.origin:'Sunucu adresi gerekli'
+    : s.pairUrl?s.pairUrl.replace(/\?code=.*/,''):s.phoneServerReady?'Ağ bağlantısı bulunamadı':'Telefon sunucusu başlatılamadı'
+  $('remoteSettings').hidden=!internetMode
+  $('remoteOff').disabled=!internet.origin
+  $('remoteToken').placeholder=internet.origin?'Aynı anahtarı kullanmak için boş bırak':'64 karakterlik anahtar'
+  $('renew').title=internetMode?'İnternet eşleştirme kodunu yenile':'Yerel eşleştirme kodunu yenile'
+  $('renew').setAttribute('aria-label',$('renew').title)
+  $('renew').disabled=internetMode?!internet.origin:!s.pairUrl
+  const clientLabel=s.lcu?'League Client bağlı':'League Client bekleniyor'
+  if($('lcu').textContent!==clientLabel){
+    $('lcu').innerHTML=`<span class="dot${s.lcu?' on':''}"></span>${clientLabel}`
+  }
+  const byMode=[s.phones||0,internet.count||0]
+  const total=byMode[0]+byMode[1]
+  if(previousPhones&&byMode.some((value,index)=>value>previousPhones[index])) toast('Telefon tarayıcıdan bağlandı')
+  previousPhones=byMode
+  if($('phones').textContent!==String(total)) $('phones').textContent=total
+  $('phoneDot').classList.toggle('on',total>0)
+  $('phoneStatus').title=`${byMode[0]} yerel ağ · ${byMode[1]} internet`
+  $('phase').textContent=s.lcu?(phases[s.phase]||'İstemci bağlı'):'League Client bekleniyor'
+  renderProfile(s.profile,s.lcu)
+  if(s.notice&&s.notice.at!==noticeAt&&Date.now()-s.notice.at<10000){
+    noticeAt=s.notice.at
+    $('notice').textContent=s.notice.text
+    clearTimeout(noticeTimer)
+    noticeTimer=setTimeout(()=>$('notice').textContent='',8000)
+  }
+  setToggle($('auto'),s.autoAccept);setToggle($('startup'),s.startup)
+}
+$('auto').onclick=()=>ld.toggleAuto().then(s=>{render(s);toast('Otomatik kabul '+(s.autoAccept?'açık':'kapalı'))})
+$('startup').onclick=()=>ld.toggleStartup().then(s=>{render(s);toast('Windows ile başlatma '+(s.startup?'açık':'kapalı'))})
+function selectPairMode(remote){
+  internetMode=remote
+  $('lanMode').setAttribute('aria-pressed',!remote)
+  $('remoteMode').setAttribute('aria-pressed',remote)
+  if(remote){
+    $('remoteAddress').value=latest?.internet?.origin||''
+    $('remoteSettings').open=!$('remoteAddress').value
+  }
+  if(latest) render(latest)
+}
+$('lanMode').onclick=()=>selectPairMode(false)
+$('remoteMode').onclick=()=>selectPairMode(true)
+$('remoteForm').onsubmit=async event=>{
+  event.preventDefault()
+  $('remoteSave').disabled=true
+  try{
+    const result=await ld.saveRemote($('remoteAddress').value,$('remoteToken').value)
+    if(!result.ok){$('remoteMessage').textContent=result.msg;return}
+    $('remoteToken').value=''
+    $('remoteMessage').textContent=''
+    $('remoteSettings').open=false
+    render(result.status)
+  }catch{
+    $('remoteMessage').textContent='Bağlantı ayarları kaydedilemedi.'
+  }finally{$('remoteSave').disabled=false}
+}
+$('remoteOff').onclick=()=>ld.disableRemote().then(s=>{
+  $('remoteAddress').value=''
+  $('remoteToken').value=''
+  $('remoteMessage').textContent=''
+  $('remoteSettings').open=true
+  render(s)
+}).catch(()=>toast('Ayar silinemedi'))
+$('renew').onclick=()=>(internetMode?ld.renewRemote():ld.renew()).then(s=>{
+  render(s);toast('Kod yenilendi')
+}).catch(()=>toast('Kod yenilenemedi'))
+ld.onStatus(render);ld.status().then(render)
+</script>
+</body></html>
