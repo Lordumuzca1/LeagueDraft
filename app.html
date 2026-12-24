@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><title>LeagueDraft</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://raw.communitydragon.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.communitydragon.org https://ddragon.leagueoflegends.com">
+<link rel="stylesheet" href="build-ui.css">
 <style>
 :root {
   color-scheme:dark;
@@ -68,6 +69,17 @@ button:disabled { cursor:default;opacity:.5 }
 button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid #fff;outline-offset:3px }
 .dashboard { position:relative;width:min(1080px,100%) }
 .topbar { display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:21px }
+.topbar-right,.app-tabs { display:flex;align-items:center;gap:8px }
+.app-tabs button {
+  padding:7px 10px;border:1px solid #303030;border-radius:8px;background:#141414;
+  color:#bbb;font-size:12px;white-space:nowrap;
+}
+.app-tabs button[aria-pressed="true"] { background:#292929;border-color:#666;color:#fff }
+.diagnostic { margin-top:12px;color:#bcbcbc;font-size:12px }
+.diagnostic select { max-width:100%;margin:6px 0;padding:6px 8px;border:1px solid #555;border-radius:7px;background:#111;color:#eee }
+.diagnostic p { margin-top:5px }
+.diagnostic button { text-decoration:underline;text-underline-offset:3px }
+[hidden] { display:none!important }
 .brand { display:flex;align-items:center;gap:12px }
 .brand img { display:block;width:43px;height:43px;border:1px solid #333;border-radius:13px;background:#111 }
 .brand strong { font-size:23px;font-weight:650;letter-spacing:-.035em }
@@ -167,7 +179,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px sol
   background:#1a1a1a;box-shadow:0 8px 24px #0009;pointer-events:none;transition:.18s ease;
 }
 .toast.show { opacity:1;transform:translate(-50%,0) }
-@media(max-width:740px) { .win { grid-template-columns:1fr }.dashboard { max-width:520px } }
+@media(max-width:740px) {
+  .win { grid-template-columns:1fr }.dashboard { max-width:520px }
+  .topbar-right { flex-wrap:wrap;justify-content:flex-end }
+}
 @media(prefers-reduced-motion:reduce) {
   .toast { transition:none }
   .mist::before,.mist::after { animation:none }
@@ -178,9 +193,15 @@ button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px sol
 <main class="dashboard">
   <header class="topbar">
     <div class="brand"><img src="icon.png" alt=""><strong>LeagueDraft</strong></div>
-    <div class="client-status" id="lcu" role="status"><span class="dot"></span>League Client bekleniyor</div>
+    <div class="topbar-right">
+      <nav class="app-tabs" aria-label="Bölümler">
+        <button id="showConnection" type="button" aria-pressed="true">Bağlantı</button>
+        <button id="showBuild" type="button" aria-pressed="false">Build rehberi</button>
+      </nav>
+      <div class="client-status" id="lcu" role="status"><span class="dot"></span>League Client bekleniyor</div>
+    </div>
   </header>
-  <div class="win">
+  <div class="win" id="connectionPanel">
   <section class="panel">
   <h1>Telefonunu bağla</h1>
   <p class="sub">QR kodu kamerayla okut. LeagueDraft telefonunun tarayıcısında açılır.</p>
@@ -194,6 +215,11 @@ button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px sol
   <div class="pair-footer">
     <div class="phone-status" id="phoneStatus" role="status"><span class="dot" id="phoneDot"></span><b id="phones">0</b> telefon tarayıcısı bağlı</div>
     <button class="text-button" id="renew">Kodu yenile</button>
+  </div>
+  <div class="diagnostic">
+    <label id="networkOptions" hidden>QR için ağ adresi <select id="networkAddress"></select></label>
+    <button class="text-button" id="checkConnection" type="button">Bağlantıyı kontrol et</button>
+    <p id="diagnosticResult" role="status"></p>
   </div>
   <details class="remote-form" id="remoteSettings" hidden>
     <summary>İnternet bağlantı ayarları</summary>
@@ -225,8 +251,10 @@ button:focus-visible,input:focus-visible,summary:focus-visible { outline:2px sol
     </section>
   </div>
   </div>
+  <section class="build-panel" id="buildPanel" hidden></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<script src="build-ui.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -242,6 +270,14 @@ let latest
 let internetMode=false
 let previousPhones
 let qrContent
+let networkKey
+const builds=createBuildPanel($('buildPanel'),{catalog:ld.buildCatalog,guide:ld.buildGuide,
+  favorite:ld.favorite,openSource:ld.openBuildGuide})
+const diagnostics={
+  EADDRINUSE:'8765 bağlantı noktası kullanımda. Eski LeagueDraft açıksa tepsiden Çıkış’a bas ve tekrar kontrol et.',
+  EACCES:'Windows 8765 bağlantı noktasını dinlemeye izin vermedi.',
+  PING_FAILED:'Yerel telefon sunucusu bilgisayarın içinden cevap vermedi.',
+}
 function setToggle(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('em').textContent=on?'AÇIK':'KAPALI'}
 function renderProfile(p,connected){
   const key=JSON.stringify([p,connected])
@@ -272,7 +308,17 @@ function render(s){
   $('pairHint').textContent=internetMode?'Farklı ağdan veya mobil veriden bağlan':'Telefon ve bilgisayar aynı ağda olmalı'
   $('addr').textContent=internetMode
     ? internet.origin?internet.error||internet.origin:'Sunucu adresi gerekli'
-    : s.pairUrl?s.pairUrl.replace(/\?code=.*/,''):s.phoneServerReady?'Ağ bağlantısı bulunamadı':'Telefon sunucusu başlatılamadı'
+    : s.pairUrl?s.pairUrl.replace(/\?code=.*/,''):s.phoneServerReady?'Ağ bağlantısı bulunamadı'
+      :s.phoneServerError==='EADDRINUSE'?'8765 bağlantı noktası kullanımda'
+        :s.phoneServerError?'Telefon sunucusu başlatılamadı':'Telefon sunucusu bekleniyor'
+  const networks=s.lanAddresses||[]
+  const nextKey=networks.join(',')
+  if(nextKey!==networkKey){
+    networkKey=nextKey
+    $('networkAddress').replaceChildren(...networks.map(address=>new Option(address,address)))
+  }
+  if(s.pairUrl) $('networkAddress').value=new URL(s.pairUrl).hostname
+  $('networkOptions').hidden=internetMode||networks.length<2||!s.phoneServerReady
   $('remoteSettings').hidden=!internetMode
   $('remoteOff').disabled=!internet.origin
   $('remoteToken').placeholder=internet.origin?'Aynı anahtarı kullanmak için boş bırak':'64 karakterlik anahtar'
@@ -299,11 +345,13 @@ function render(s){
     noticeTimer=setTimeout(()=>$('notice').textContent='',8000)
   }
   setToggle($('auto'),s.autoAccept);setToggle($('startup'),s.startup)
+  builds.setFavorites(s.favorites)
 }
 $('auto').onclick=()=>ld.toggleAuto().then(s=>{render(s);toast('Otomatik kabul '+(s.autoAccept?'açık':'kapalı'))})
 $('startup').onclick=()=>ld.toggleStartup().then(s=>{render(s);toast('Windows ile başlatma '+(s.startup?'açık':'kapalı'))})
 function selectPairMode(remote){
   internetMode=remote
+  $('diagnosticResult').textContent=''
   $('lanMode').setAttribute('aria-pressed',!remote)
   $('remoteMode').setAttribute('aria-pressed',remote)
   if(remote){
@@ -314,6 +362,45 @@ function selectPairMode(remote){
 }
 $('lanMode').onclick=()=>selectPairMode(false)
 $('remoteMode').onclick=()=>selectPairMode(true)
+$('networkAddress').onchange=()=>ld.selectLanAddress($('networkAddress').value).then(s=>{
+  $('diagnosticResult').textContent='QR kodu bu ağ adresine göre güncellendi.'
+  render(s)
+})
+$('checkConnection').onclick=async ()=>{
+  const remote=internetMode
+  const button=$('checkConnection')
+  const output=$('diagnosticResult')
+  button.disabled=true
+  output.textContent='Kontrol ediliyor…'
+  try{
+    if(remote){
+      const s=await ld.status()
+      render(s)
+      if(internetMode!==remote)return
+      output.textContent=!s.internet.origin?'Önce HTTPS sunucu adresini ve anahtarını gir.'
+        :s.internet.ready?'İnternet sunucusuna bağlı. Telefonda İnternet QR kodunu okut.'
+          :s.internet.error||'Sunucu bağlantısı henüz kurulmadı. Adresi ve sunucu durumunu kontrol et.'
+    }else{
+      const check=await ld.checkConnection()
+      render(check.status)
+      if(internetMode!==remote)return
+      output.textContent=!check.ok?diagnostics[check.code]||'Yerel telefon sunucusu başlatılamadı.'
+        :!check.status.pairUrl?'Bilgisayarda yerel ağ adresi yok. Wi-Fi veya Ethernet bağlantısını kontrol et.'
+          :check.status.phones?'Yerel sunucu ve telefon bağlantısı çalışıyor.'
+            :'Yerel sunucu bilgisayarda çalışıyor. Telefon bağlanamıyorsa aynı ağda olduğunu ve LeagueDraft’ın güvenlik duvarında Özel ağ iznini kontrol et.'
+    }
+  }catch{output.textContent='Bağlantı kontrolü tamamlanamadı.'}
+  finally{button.disabled=false}
+}
+function selectAppTab(build){
+  $('showConnection').setAttribute('aria-pressed',!build)
+  $('showBuild').setAttribute('aria-pressed',build)
+  $('connectionPanel').hidden=build
+  $('buildPanel').hidden=!build
+  if(build) builds.open()
+}
+$('showConnection').onclick=()=>selectAppTab(false)
+$('showBuild').onclick=()=>selectAppTab(true)
 $('remoteForm').onsubmit=async event=>{
   event.preventDefault()
   $('remoteSave').disabled=true

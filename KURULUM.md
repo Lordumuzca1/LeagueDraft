@@ -1,4 +1,4 @@
-# LeagueDraft 0.2.2 kurulum ve erişim rehberi
+# LeagueDraft 0.3.0 kurulum ve erişim rehberi
 
 | Nereden bağlanacaksın? | Ne gerekiyor? | Windows uygulamasındaki sekme |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Bu kontroller geliştirme ortamında sınandı. Bağımsız bir güvenlik deneti
 ## 1. Windows’a kur
 
 1. Saatin yanındaki bildirim alanında eski LeagueDraft açıksa simgesine sağ tıkla ve **Çıkış**’ı seç. Simge gizliyse yukarı oku aç. Pencerenin sağ üstündeki **X**, uygulamayı bildirim alanına küçültür.
-2. `LeagueDraft Setup 0.2.2.exe` dosyasını aç ve kurulum adımlarını tamamla. Bu sürüm imzasızdır. Elindeki dosyanın bu proje için hazırlanan kurulum dosyası olduğunu doğrula.
+2. `LeagueDraft Setup 0.3.0.exe` dosyasını aç ve kurulum adımlarını tamamla. Bu sürüm imzasızdır. Elindeki dosyanın bu proje için hazırlanan kurulum dosyası olduğunu doğrula.
 3. League of Legends istemcisini aç ve kendi hesabına normal şekilde giriş yap. Ardından Windows Başlat menüsünden **LeagueDraft**’ı aç. Uygulamada **League Client bağlı** durumunu bekle.
 4. Bilgisayarın açık ve uyanık kalmalı. League Client ve LeagueDraft açık kaldığı sürece LeagueDraft penceresini bildirim alanına küçültebilirsin.
 
@@ -34,6 +34,7 @@ Bu kontroller geliştirme ortamında sınandı. Bağımsız bir güvenlik deneti
 
 Bağlantı açılmazsa aşağıdaki kontrolleri sırayla yap.
 
+- Windows uygulamasında **Bağlantıyı kontrol et** düğmesine bas. Birden fazla ağ adresi görünüyorsa telefonunla aynı ağdaki adresi seç.
 - Telefonun misafir Wi‑Fi’da olmadığını ve iki cihazın aynı modem üzerinden bağlandığını kontrol et.
 - Windows’ta LeagueDraft **Telefon sunucusu başlatılamadı** diyorsa bildirim alanında eski bir örneğin açık olup olmadığına bak. Eski örnek aynı bağlantı noktasını kullanıyorsa **Çıkış** ile kapat ve güncel sürümü yeniden aç.
 - Güvendiğin ev ağında Windows’un ağ profili **Özel** olabilir. Gerekirse **Windows Güvenliği → Güvenlik duvarı ve ağ koruması → Bir uygulamaya güvenlik duvarı üzerinden izin ver** menüsünden yalnızca LeagueDraft’a **Özel** ağ izni ver. Güvenlik duvarını açık tut. [Microsoft güvenlik duvarı rehberi](https://support.microsoft.com/tr-tr/windows/security/windows-security/firewall-and-network-protection-in-the-windows-security-app)
@@ -47,7 +48,7 @@ Bu yöntem telefona ek uygulama kurmadan çalışır. Bilgisayarda internet bağ
 
 1. `LeagueDraft-Internet-Sunucusu.zip` paketini bir klasöre çıkart. Bu paket yalnızca bağlantı sunucusunun çalışması için gerekli dosyaları içerir.
 2. GitHub Desktop’ı aç ve GitHub hesabınla giriş yap. **File → New repository** seçip örneğin `leaguedraft-internet` adlı bir depo oluştur.
-3. GitHub Desktop’ta **Repository → Show in Explorer** seç. ZIP’ten çıkan dosyaları ve `relay` klasörünü bu deponun içine kopyala. Deponun ilk seviyesinde `package.json`, `package-lock.json`, `phone.html`, `icon.png` ve `relay` klasörü görünmeli. Ardından GitHub Desktop’taki **Commit** düğmesine bas.
+3. GitHub Desktop’ta **Repository → Show in Explorer** seç. ZIP’ten çıkan dosyaları ve `relay` klasörünü bu deponun içine kopyala. Deponun ilk seviyesinde `package.json`, `package-lock.json`, `phone.html`, `build-ui.js`, `build-ui.css`, `icon.png` ve `relay` klasörü görünmeli. Ardından GitHub Desktop’taki **Commit** düğmesine bas.
 4. **Publish repository** düğmesine bas. **Keep this code private** seçili kalsın ve yayımlamayı tamamla. Anahtarları veya eşleştirme bağlantılarını depoya ekleme. [GitHub Desktop rehberi](https://docs.github.com/en/desktop/overview/creating-your-first-repository-using-github-desktop)
 
 ### B. Render’da HTTPS sunucusunu aç

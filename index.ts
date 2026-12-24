@@ -10,6 +10,7 @@ import {
   createWebSocketConnection,
 } from 'league-connect'
 import type { Credentials } from 'league-connect'
+import { championsForBuild, getBuildGuide } from './build-guide'
 
 type Phase = string
 type Status = 'available' | 'banned' | 'taken' | 'locked'
@@ -46,6 +47,7 @@ let draftRound = 0
 let draftActionPending = false
 let runeWritePending = false
 let phoneServerReady = false
+let phoneServerError: string | null = null
 let timerKey = ''
 let timerDeadline = 0
 let profile: any = null
@@ -100,16 +102,20 @@ interface Config {
   autoAccept: boolean // maç bulununca otomatik kabul (varsayılan: kapalı)
   autoAcceptDelaySec: number // kabul etmeden önce bekleme (en fazla 6 sn, kabul süresi kısa)
   pairCode: string // eşleştirme kodu: sadece bellekte tutulur, her açılışta yenilenir (dosyaya yazılmaz)
+  favorites: number[]
 }
 
 const CONFIG_FILE = 'config.json'
-let config: Config = { autoAccept: false, autoAcceptDelaySec: 3, pairCode: '' }
+let config: Config = { autoAccept: false, autoAcceptDelaySec: 3, pairCode: '', favorites: [] }
 
 function loadConfig() {
   try {
     if (fs.existsSync(CONFIG_FILE)) {
       const saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'))
       config = { ...config, ...saved }
+      config.favorites = Array.isArray(config.favorites)
+        ? [...new Set(config.favorites.filter((id) => Number.isSafeInteger(id) && id > 0).map(catalogId))].slice(0, 200)
+        : []
     } else {
       saveConfig()
     }
@@ -125,10 +131,34 @@ function saveConfig() {
   try {
     const { pairCode: _kod, ...kaydedilecek } = config
     void _kod
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(kaydedilecek, null, 2))
+    fs.writeFileSync(CONFIG_FILE + '.tmp', JSON.stringify(kaydedilecek, null, 2))
+    fs.renameSync(CONFIG_FILE + '.tmp', CONFIG_FILE)
+    return true
   } catch {
     console.log('[Uyarı] config.json yazılamadı')
+    return false
   }
+}
+
+function catalogId(id: number) {
+  return id > 60000 && id < 70000 ? id - 60000 : id
+}
+
+function setFavorite(id: unknown, value: unknown) {
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0 || typeof value !== 'boolean') {
+    return { ok: false, msg: 'Geçerli bir şampiyon seç.' }
+  }
+  const championId = catalogId(id)
+  const previous = config.favorites
+  if (previous.includes(championId) === value) return { ok: true, favorites: previous }
+  if (value && previous.length >= 200) return { ok: false, msg: 'Favori listesi dolu.' }
+  config.favorites = value ? [...previous, championId] : previous.filter((favorite) => favorite !== championId)
+  if (!saveConfig()) {
+    config.favorites = previous
+    return { ok: false, msg: 'Favori kaydedilemedi.' }
+  }
+  scheduleBroadcast()
+  return { ok: true, favorites: config.favorites }
 }
 
 function setAutoAccept(value: boolean) {
@@ -1082,6 +1112,7 @@ function snapshot() {
     readyCheck: state.phase === 'ReadyCheck' ? state.readyCheck : null,
     champSelect,
     autoAccept: config.autoAccept,
+    favorites: config.favorites,
     notice,
     now: Date.now(),
   }
@@ -1245,6 +1276,12 @@ function readJson(req: http.IncomingMessage): Promise<any> {
 async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost')
   const route = url.pathname
+  const buildAsset = route === '/build-ui.js' ? 'application/javascript' : route === '/build-ui.css' ? 'text/css' : null
+  if (req.method === 'GET' && buildAsset) {
+    const asset = fs.readFileSync(path.join(process.env.LD_APP_DIR || process.cwd(), route.slice(1)))
+    res.writeHead(200, { 'Content-Type': buildAsset + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }).end(asset)
+    return
+  }
 
   if (req.method === 'GET' && route === '/icon.png') {
     try {
@@ -1330,8 +1367,16 @@ async function phoneApi(method: string | undefined, route: string, body: any) {
   const reply = (data: object, status = 200) => ({ status, data })
   if (route === '/api/ping') return reply({ ok: true })
   if (route === '/api/runes' && method === 'GET') return reply(await getRuneRecs())
+  if (route === '/api/builds/champions' && method === 'GET') {
+    const list = await championsForBuild()
+    return reply(list.length
+      ? { ok: true, champions: list.map(({ id, name }) => ({ id, name })) }
+      : { ok: false, msg: 'Riot şampiyon listesi alınamadı. Biraz sonra tekrar dene.' })
+  }
   if (method !== 'POST') return reply({ ok: false, msg: 'Desteklenmiyor' }, 405)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ ok: false, msg: 'İstek geçersiz' }, 400)
+  if (route === '/api/builds') return reply(await getBuildGuide(catalogId(body.championId), body.role))
+  if (route === '/api/favorites') return reply(setFavorite(body.championId, body.value))
   if (route === '/api/accept' || route === '/api/decline') {
     return reply(await respondToMatch(route === '/api/accept' ? 'accept' : 'decline'))
   }
@@ -1398,7 +1443,10 @@ async function printPairInfo() {
   }
 }
 
-function startPhoneServer() {
+let phoneServer: http.Server | undefined
+let listenAttempt: Promise<void> | undefined
+
+function createPhoneServer() {
   const server = http.createServer((req, res) => {
     handleHttp(req, res).catch((e) => {
       try {
@@ -1407,14 +1455,6 @@ function startPhoneServer() {
         /* cevap zaten gönderilmiş olabilir */
       }
     })
-  })
-  server.on('error', (e: any) =>
-    console.log(`[Telefon] Sunucu başlatılamadı: ${e.message} (${PORT} portu başka bir programda açık olabilir)`)
-  )
-  server.listen(PORT, '0.0.0.0', () => {
-    phoneServerReady = true
-    if (!process.env.LD_APP_DIR) printPairInfo().catch(console.error)
-    emitStatus()
   })
   // Bağlantılar boşta kapanmasın
   setInterval(() => {
@@ -1426,6 +1466,45 @@ function startPhoneServer() {
       }
     }
   }, 15000)
+  return server
+}
+
+function startPhoneServer() {
+  if (phoneServerReady) return Promise.resolve()
+  if (listenAttempt) return listenAttempt
+  const server = phoneServer ??= createPhoneServer()
+  listenAttempt = new Promise<void>((resolve) => {
+    function finish(error?: NodeJS.ErrnoException) {
+      server.off('error', onError)
+      server.off('listening', onListening)
+      phoneServerReady = !error
+      phoneServerError = error ? error.code ?? 'LISTEN_FAILED' : null
+      if (error) console.log(`[Telefon] Sunucu başlatılamadı: ${error.message}`)
+      else if (!process.env.LD_APP_DIR) printPairInfo().catch(console.error)
+      emitStatus()
+      resolve()
+    }
+    const onError = (error: NodeJS.ErrnoException) => finish(error)
+    const onListening = () => finish()
+    server.once('error', onError)
+    server.once('listening', onListening)
+    server.listen(PORT, '0.0.0.0')
+  }).finally(() => { listenAttempt = undefined })
+  return listenAttempt
+}
+
+async function checkPhoneConnection() {
+  await startPhoneServer()
+  if (!phoneServerReady) return { ok: false, code: phoneServerError }
+  try {
+    const response = await fetch(`http://127.0.0.1:${PORT}/api/ping`, {
+      headers: { 'x-code': config.pairCode },
+      signal: AbortSignal.timeout(1500),
+    })
+    return { ok: response.ok, code: response.ok ? null : 'PING_FAILED' }
+  } catch {
+    return { ok: false, code: 'PING_FAILED' }
+  }
 }
 
 // ---------- Masaüstü uygulaması (Electron) için ----------
@@ -1441,9 +1520,19 @@ function emitStatus() {
   }
 }
 
+let selectedAddress = ''
+
+function selectLanAddress(address: unknown) {
+  if (typeof address === 'string' && lanAddresses().includes(address)) {
+    selectedAddress = address
+    emitStatus()
+  }
+}
+
 function getPairUrl(): string | null {
   if (!phoneServerReady) return null
-  const ip = lanAddresses()[0]
+  const addresses = lanAddresses()
+  const ip = addresses.includes(selectedAddress) ? selectedAddress : addresses[0]
   return ip ? `http://${ip}:${PORT}/?code=${config.pairCode}` : null
 }
 
@@ -1455,6 +1544,9 @@ function getStatus() {
     phase: state.phase,
     notice,
     phoneServerReady,
+    phoneServerError,
+    lanAddresses: lanAddresses(),
+    favorites: config.favorites,
     phones: sseClients.size,
     autoAccept: config.autoAccept,
     pairUrl: getPairUrl(),
@@ -1468,6 +1560,8 @@ export const engine = {
   regenerateCode,
   snapshot,
   phoneApi,
+  checkPhoneConnection,
+  selectLanAddress,
   onChange: (f: () => void) => {
     statusListeners.push(f)
   },

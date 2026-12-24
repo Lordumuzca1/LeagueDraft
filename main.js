@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, safeStorage } = require('electron')
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, screen, safeStorage, shell } = require('electron')
 const path = require('path')
 const fs = require('fs')
 const { randomBytes } = require('node:crypto')
@@ -122,6 +122,29 @@ ipcMain.handle('toggle-startup', async () => {
 ipcMain.handle('renew', async () => {
   engine.regenerateCode()
   return status()
+})
+
+ipcMain.handle('check-connection', async () => {
+  const check = await engine.checkPhoneConnection()
+  return { ...check, status: await status() }
+})
+
+ipcMain.handle('select-lan-address', async (_event, address) => {
+  engine.selectLanAddress(address)
+  return status()
+})
+
+ipcMain.handle('build-catalog', async () => (await engine.phoneApi('GET', '/api/builds/champions')).data)
+ipcMain.handle('build-guide', async (_event, championId, role) => (
+  await engine.phoneApi('POST', '/api/builds', { championId, role })
+).data)
+ipcMain.handle('favorite', async (_event, championId, value) => (
+  await engine.phoneApi('POST', '/api/favorites', { championId, value })
+).data)
+ipcMain.handle('open-build-guide', (_event, url) => {
+  if (typeof url === 'string' && /^https:\/\/op\.gg\/lol\/champions\/[a-z0-9]+\/build(?:\/(?:top|jungle|mid|adc|support))?$/.test(url)) {
+    return shell.openExternal(url)
+  }
 })
 
 async function useRemoteConfig(config) {

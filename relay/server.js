@@ -7,11 +7,19 @@ const { WebSocketServer, WebSocket } = require('ws')
 const tokenPattern = /^[a-f0-9]{64}$/
 const methods = new Map([
   ['/api/runes', 'GET'],
+  ['/api/builds/champions', 'GET'],
+  ['/api/builds', 'POST'],
+  ['/api/favorites', 'POST'],
   ['/api/accept', 'POST'],
   ['/api/decline', 'POST'],
   ['/api/pick', 'POST'],
   ['/api/runes/apply', 'POST'],
   ['/api/autoaccept', 'POST'],
+])
+
+const assets = new Map([
+  ['/build-ui.js', 'application/javascript; charset=utf-8'],
+  ['/build-ui.css', 'text/css; charset=utf-8'],
 ])
 
 function sameToken(a, b) {
@@ -27,6 +35,7 @@ function createRelay({ origin, hostToken, page = readFileSync(join(__dirname, '.
   }
   const socketOrigin = origin.replace(/^http/, 'ws')
   const html = page.toString().replace('<title>', '<meta name="leaguedraft-relay" content="1"><title>')
+  const buildAssets = new Map(Array.from(assets, ([name]) => [name, readFileSync(join(__dirname, '..', name.slice(1)))]))
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -35,11 +44,15 @@ function createRelay({ origin, hostToken, page = readFileSync(join(__dirname, '.
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' }).end(icon)
       return
     }
+    if (req.method === 'GET' && buildAssets.has(req.url)) {
+      res.writeHead(200, { 'Content-Type': assets.get(req.url) }).end(buildAssets.get(req.url))
+      return
+    }
     if (req.method !== 'GET' || req.url !== '/') {
       res.writeHead(404).end()
       return
     }
-    res.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https://raw.communitydragon.org; connect-src ${socketOrigin}; base-uri 'none'; frame-ancestors 'none'`)
+    res.setHeader('Content-Security-Policy', `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https://raw.communitydragon.org https://ddragon.leagueoflegends.com; connect-src ${socketOrigin}; base-uri 'none'; frame-ancestors 'none'`)
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
   })
   const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 })
@@ -144,7 +157,7 @@ function createRelay({ origin, hostToken, page = readFileSync(join(__dirname, '.
         const timer = setTimeout(() => {
           calls.delete(id)
           send(ws, { type: 'result', id: data.id, data: { ok: false, msg: 'Cevap alınamadı. Tekrar denemeden önce durumu kontrol et.' } })
-        }, 8000)
+        }, 9500)
         calls.set(id, { phone: ws, id: data.id, timer })
         send(host, { type: 'request', id, method: data.method, route: data.route, body: data.body })
       })

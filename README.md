@@ -6,7 +6,7 @@ Aynı Wi‑Fi ve mobil veri adımları, güvenlik ve sorun giderme için [ayrın
 
 ## Windows ve telefon
 
-1. `LeagueDraft Setup 0.2.2.exe` kurulum dosyasını aç. Bu paket imzasız olduğu için Windows yayımlayıcı uyarısı gösterebilir.
+1. `LeagueDraft Setup 0.3.0.exe` kurulum dosyasını aç. Bu paket imzasız olduğu için Windows yayımlayıcı uyarısı gösterebilir.
 2. Bilgisayarda League of Legends istemcisini aç ve giriş yap. LeagueDraft’ı başlat.
 3. Telefonu bilgisayarla aynı yerel ağa bağla. LeagueDraft penceresindeki QR kodu telefonun kamerasıyla okut ve çıkan bağlantıya dokun. Sayfa doğrudan telefonun tarayıcısında açılır.
 4. LeagueDraft penceresini kapatırsan uygulama Windows bildirim alanında açık kalır. Tamamen kapatmak için simgesine sağ tıkla ve **Çıkış**’ı seç.
@@ -15,6 +15,10 @@ Her açılışta yeni eşleştirme kodu oluşur. **Kodu yenile** bağlı telefon
 
 LeagueDraft telefonda tarayıcı üzerinden kullanılır. Windows uygulamasında bağlı telefon sayısını ve yeni tarayıcı bağlantılarını görebilirsin. Maç uyarılarını görmek için telefon ekranını açık ve sayfayı ön planda tut.
 
+QR bağlantısı çalışmazsa **Bağlantıyı kontrol et** düğmesini kullan. Birden fazla ağ adresi varsa QR için telefonla aynı ağdaki adresi seçebilirsin.
+
+**Build rehberi** sekmesinde bir şampiyon ve rol seç. Başlangıç eşyalarını, botu ve ana dizilimleri uygulama içinde görebilirsin. Eşya adları Riot Data Dragon’dan, dizilimler OP.GG’nin halka açık rehber sayfasından alınır. Öneriler seçtiğin role göre değişir ve sitenin örneklemine bağlıdır. Şampiyon seçimindeki yıldız, favoriyi bilgisayara kaydeder ve liste başına taşır. [OP.GG şampiyon rehberleri](https://op.gg/lol/champions) · [Riot Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon)
+
 ### Mobil veri veya farklı Wi-Fi
 
 1. LeagueDraft için bir HTTPS sunucusu hazırla. Kurulum için [internet sunucusu rehberini](relay/README.md) kullan.
@@ -22,6 +26,8 @@ LeagueDraft telefonda tarayıcı üzerinden kullanılır. Windows uygulamasında
 3. **İnternet** sekmesindeki QR kodu telefonun kamerasıyla okut. Sayfayı yer imlerine ekle. Mobil veriyle aynı sayfayı açtığında LeagueDraft’a bağlanırsın.
 
 Windows bilgisayarı, LeagueDraft ve League of Legends istemcisi açık kalmalı. İnternet eşleştirmesi LeagueDraft yeniden başlatıldığında korunur. **İnternet kodunu yenile** düğmesi uzaktan eşleşen telefonların erişimini kaldırır. Ev ağındaki QR kod ayrı yönetilir.
+
+Mobil veriyle yeni Build rehberini ve favorileri kullanmak için Windows uygulamasıyla birlikte internet sunucusu dosyalarını da 0.3.0’a güncelle.
 
 ### Tailscale ile erişim
 

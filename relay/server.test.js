@@ -64,6 +64,8 @@ test('pairs a phone, relays the current state and only permits app commands', { 
   const response = await fetch(local)
   assert.match(await response.text(), /leaguedraft-relay/)
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+  assert.match((await fetch(local + '/build-ui.js')).headers.get('content-type'), /javascript/)
+  assert.match((await fetch(local + '/build-ui.css')).headers.get('content-type'), /text\/css/)
   assert.equal((await fetch(local + '/pair')).status, 404)
   await rejected('/host', { headers: { Authorization: `Bearer ${token()}` } })
   await rejected('/phone', { origin: 'https://different.example' })
@@ -79,10 +81,20 @@ test('pairs a phone, relays the current state and only permits app commands', { 
   assert.deepEqual(await result, { type: 'result', id: 1, data: { ok: true } })
   assert.deepEqual(requests, [{ method: 'POST', route: '/api/pick', body: { championId: 42 } }])
 
+  for (const [id, method, route, body] of [
+    [2, 'GET', '/api/builds/champions'],
+    [3, 'POST', '/api/builds', { championId: 42, role: 'mid' }],
+    [4, 'POST', '/api/favorites', { championId: 42, value: true }],
+  ]) {
+    const received = nextMessage(ws)
+    ws.send(JSON.stringify({ type: 'request', id, method, route, body }))
+    assert.deepEqual(await received, { type: 'result', id, data: { ok: true } })
+    assert.deepEqual(requests.at(-1), { method, route, body })
+  }
   const closed = once(ws, 'close')
-  ws.send(JSON.stringify({ type: 'request', id: 2, method: 'GET', route: '/pair' }))
+  ws.send(JSON.stringify({ type: 'request', id: 5, method: 'GET', route: '/pair' }))
   assert.equal((await closed)[0], 1008)
-  assert.equal(requests.length, 1)
+  assert.equal(requests.length, 4)
 
   const second = await pair(phoneToken)
   const disconnected = once(second.ws, 'close')

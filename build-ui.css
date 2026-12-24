@@ -1,0 +1,34 @@
+.build-panel { width:min(100%,710px);margin:0 auto }
+.build-panel [hidden] { display:none }
+.build-card {
+  padding:clamp(14px,3vw,25px);border:1px solid #353535;border-radius:18px;
+  background:linear-gradient(150deg,#202020,#121212 62%);box-shadow:0 10px 25px #0006;
+}
+.build-card h1 { margin:0 0 14px;font-size:24px;letter-spacing:-.04em }
+.build-form { display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1fr) auto auto;align-items:end;gap:8px }
+.build-form label { min-width:0;color:#bdbdbd;font-size:12px }
+.build-form select {
+  display:block;width:100%;height:44px;margin-top:4px;padding:6px 8px;border:1px solid #515151;
+  border-radius:8px;background:#101010;color:#eee;font:inherit;
+}
+.build-form button {
+  height:44px;padding:0 11px;border:1px solid #515151;border-radius:8px;background:#242424;
+  color:#f5f5f5;font:inherit;font-size:13px;cursor:pointer;
+}
+.build-form [type="submit"] { background:#eee;color:#101010;font-weight:650;border-color:#eee }
+.build-form .build-star { font-size:19px;line-height:1 }
+.build-form .build-star:disabled { opacity:.45 }
+.build-form :focus-visible,.build-source:focus-visible { outline:2px solid #fff;outline-offset:2px }
+.build-message { margin:9px 0;color:#bbb;font-size:12px }
+.build-message:empty { display:none }
+.build-items { display:grid;gap:7px;margin-top:12px }
+.build-items section { min-width:0;padding:10px;border:1px solid #393939;border-radius:10px;background:#101010 }
+.build-items h2 { margin:0 0 6px;color:#ddd;font-size:13px;font-weight:650 }
+.build-items ul { display:flex;gap:9px;flex-wrap:wrap;list-style:none;margin:0;padding:0 }
+.build-items li { display:flex;align-items:center;gap:6px;font-size:12px;color:#e2e2e2 }
+.build-items img { width:28px;height:28px;border:1px solid #444;border-radius:5px;background:#1e1e1e }
+.build-source { display:inline-block;margin-top:10px;color:#eee;font-size:13px;text-decoration:underline;text-underline-offset:3px }
+@media(max-width:550px) {
+  .build-form { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .build-form .build-star { justify-self:end }
+}

@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>LeagueDraft</title>
 <link rel="icon" href="/icon.png" type="image/png">
+<link rel="stylesheet" href="build-ui.css">
 <style>
 :root {
   color-scheme:dark;
@@ -94,6 +95,21 @@ button:disabled { cursor:default;color:#a0a0a0 }
 .bans img { width:24px;height:24px;border:1px solid #4c4c4c;border-radius:5px;filter:grayscale(1);opacity:.8 }
 .search { width:100%;min-height:43px;margin:1px 0 10px;padding:9px 12px;border:1px solid #444;border-radius:10px;background:#131313;color:var(--text);font:inherit }
 .grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px }
+.tile-wrap { position:relative;min-width:0 }
+.tile-wrap .tile { width:100% }
+.tile-star {
+  position:absolute;top:2px;right:2px;min-height:26px;width:26px;padding:0;
+  border-radius:7px;border-color:#5d5d5d;background:#0d0d0de8;font-size:14px;line-height:1;
+}
+.tile-star[aria-pressed="true"] { color:#fff;background:#323232 }
+.draft-tools { display:flex;gap:7px;align-items:center;justify-content:space-between;margin:0 0 8px }
+.draft-tools button { min-height:36px;padding:6px 8px;font-size:12px }
+.draft-tools button[aria-pressed="true"] { border-color:#aaa;background:#303030 }
+.screen-tabs { display:flex;gap:6px;max-width:670px;margin:auto;padding:0 15px 8px }
+.screen-tabs button { min-height:34px;padding:5px 9px;font-size:12px;color:#bbb }
+.screen-tabs button[aria-pressed="true"] { background:#252525;color:#fff;border-color:#777 }
+#buildPanel { padding:16px }
+[hidden] { display:none!important }
 .tile { position:relative;padding:3px;border:1px solid #333;border-radius:9px;background:#141414;box-shadow:none;text-align:center;font-size:10px }
 .tile img { width:100%;aspect-ratio:1;display:block;border-radius:6px;background:#242424 }
 .tile.sel { border-color:#f1f1f1;background:#323232 }
@@ -108,7 +124,7 @@ button:disabled { cursor:default;color:#a0a0a0 }
 .bar .t { flex:1;min-width:0;overflow-wrap:anywhere }
 .bar button { min-width:115px;font-weight:650 }
 .notice,.toast { border:1px solid #737373;border-radius:11px;background:#252525;box-shadow:0 6px 18px #0008;pointer-events:none }
-.notice { position:fixed;top:calc(75px + env(safe-area-inset-top));left:12px;right:12px;z-index:9;max-width:635px;margin:auto;padding:10px 12px;font-weight:600 }
+.notice { position:fixed;top:calc(116px + env(safe-area-inset-top));left:12px;right:12px;z-index:9;max-width:635px;margin:auto;padding:10px 12px;font-weight:600 }
 .toast { position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:10;transform:translateX(-50%);padding:8px 12px;font-size:13px;width:max-content;max-width:90% }
 .toast.err { border-color:#ddd }
 .hidden { display:none }
@@ -130,18 +146,25 @@ button:disabled { cursor:default;color:#a0a0a0 }
     </div>
     <label class="auto">Otomatik kabul <input type="checkbox" id="auto" disabled></label>
   </div>
+  <nav class="screen-tabs" aria-label="Bölümler">
+    <button type="button" id="showGame" aria-pressed="true">Oyun</button>
+    <button type="button" id="showBuild" aria-pressed="false">Build rehberi</button>
+  </nav>
 </header>
 <div id="notice" class="notice hidden" role="status"></div>
 <main id="app"></main>
+<section class="build-panel" id="buildPanel" hidden></section>
 <div id="bar" class="bar hidden"></div>
 <div id="toast" class="toast hidden" role="status"></div>
 
+<script src="build-ui.js"></script>
 <script>
 const CD='https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default'
 const $=id=>document.getElementById(id)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const POS={top:'Üst',jungle:'Orman',middle:'Orta',bottom:'Nişancı',utility:'Destek'}
 const champIcon=id=>`${CD}/v1/champion-icons/${id}.png`
+const catalogId=id=>id>60000&&id<70000?id-60000:id
 const img=(src,cls='')=>src?`<img class="${cls}" alt="" loading="lazy" src="${esc(src)}" onerror="this.style.visibility='hidden'">`:''
 
 const remoteMode=Boolean(document.querySelector('meta[name="leaguedraft-relay"]'))
@@ -158,6 +181,7 @@ let S=null, recvAt=0, selected=0, runes=null, runesFor='', lastNoticeAt=0, notic
 let checking=false, connected=false, actionPending=false, runePending=false
 let remoteSocket, remoteSequence=0
 const remoteCalls=new Map()
+let buildMode=false, favoritesOnly=false
 
 async function api(path,body){
   if(remoteMode){
@@ -178,6 +202,37 @@ async function api(path,body){
   }catch{return {ok:false,msg:'PC ile bağlantı yok'}}
 }
 
+async function favorite(id,value){
+  const result=await api('/api/favorites',{championId:id,value})
+  if(result.ok&&S){
+    S.favorites=result.favorites
+    builds.setFavorites(S.favorites)
+    if($('grid')) drawGrid()
+  }
+  return result
+}
+
+const builds=createBuildPanel($('buildPanel'),{
+  catalog:()=>api('/api/builds/champions'),
+  guide:(id,role)=>api('/api/builds',{championId:id,role}),
+  favorite,
+})
+
+function showTab(build, championId=0, role='auto'){
+  buildMode=build
+  $('showGame').setAttribute('aria-pressed',!build)
+  $('showBuild').setAttribute('aria-pressed',build)
+  $('app').hidden=build
+  $('buildPanel').hidden=!build
+  if(build){
+    $('bar').classList.add('hidden')
+    builds.open(catalogId(championId),role)
+  }else if(connected&&S) render()
+}
+
+$('showGame').onclick=()=>showTab(false)
+$('showBuild').onclick=()=>showTab(true)
+
 function toast(msg,ok=true){
   const t=$('toast'); t.textContent=msg; t.className='toast'+(ok?'':' err')
   clearTimeout(toast.t); toast.t=setTimeout(()=>t.className='toast hidden',3500)
@@ -190,6 +245,7 @@ function online(on,text){
 
 function needPair(msg){
   online(false,msg)
+  showTab(false)
   const a=$('app'); a.dataset.mode='plain'
   a.innerHTML=box('Eşleştirme gerekli',remoteMode
     ? 'Bilgisayarda LeagueDraft’ın İnternet sekmesindeki QR kodu telefonunun kamerasıyla okut.'
@@ -197,8 +253,11 @@ function needPair(msg){
 }
 
 function acceptState(next){
+  const firstConnection=!connected
   if(next.champSelect?.round!==S?.champSelect?.round||next.champSelect?.actionId!==S?.champSelect?.actionId) selected=0
+  if(buildMode&&next.phase==='ReadyCheck'&&S?.phase!=='ReadyCheck') showTab(false)
   S=next;recvAt=Date.now();connected=true;render()
+  if(firstConnection&&buildMode) builds.open()
 }
 
 function connectionLost(){
@@ -308,6 +367,7 @@ function render(){
   $('auto').disabled=!connected
   online(true)
   showNotice()
+  builds.setFavorites(S.favorites)
   $('bar').classList.add('hidden')
   if(!S.lcu) return plain(box('League Client bekleniyor','PC’de oyunu açıp hesabına giriş yap.'))
   switch(S.phase){
@@ -346,9 +406,26 @@ function renderChamp(){
   const a=$('app')
   if(a.dataset.mode!=='champ'){
     a.dataset.mode='champ'
-    a.innerHTML='<div id="ch-head"></div><div id="ch-teams"></div><div id="ch-runes"></div><input id="q" class="search" type="search" aria-label="Şampiyon ara" placeholder="Şampiyon ara…" autocomplete="off"><div id="grid" class="grid"></div>'
+    a.innerHTML='<div id="ch-head"></div><div id="ch-teams"></div><div id="ch-runes"></div><div class="draft-tools"><button id="favoritesOnly" type="button" aria-pressed="false">★ Favoriler</button><button id="draftBuild" type="button">Şampiyonun build’i</button></div><input id="q" class="search" type="search" aria-label="Şampiyon ara" placeholder="Şampiyon ara…" autocomplete="off"><div id="grid" class="grid"></div>'
     $('q').addEventListener('input',drawGrid)
-    $('grid').addEventListener('click',e=>{
+    $('favoritesOnly').onclick=()=>{favoritesOnly=!favoritesOnly;drawGrid()}
+    $('draftBuild').onclick=()=>{
+      const c=S?.champSelect
+      const position=c?.myTeam.find(player=>player.isMe)?.position
+      const role={top:'top',jungle:'jungle',middle:'mid',bottom:'adc',utility:'support'}[position]||'auto'
+      showTab(true,selected||c?.myChampId,role)
+    }
+    $('grid').addEventListener('click',async e=>{
+      const star=e.target.closest('.tile-star')
+      if(star){
+        if(!connected)return
+        const id=Number(star.dataset.favorite)
+        star.disabled=true
+        const result=await favorite(id,!S.favorites?.includes(id))
+        if(!result.ok){star.disabled=false;toast(result.msg||'Favori kaydedilemedi',false)}
+        $('grid')?.querySelector(`[data-favorite="${id}"]`)?.focus()
+        return
+      }
       const t=e.target.closest('.tile'); if(!t||t.disabled) return
       selected=Number(t.dataset.id); drawGrid(); drawBar()
     })
@@ -372,18 +449,31 @@ function renderChamp(){
 function drawGrid(){
   const c=S.champSelect; if(!c) return
   const q=($('q').value||'').trim().toLocaleLowerCase('tr')
-  const list=[...c.grid].sort((x,y)=>x.name.localeCompare(y.name,'tr')).filter(x=>!q||x.name.toLocaleLowerCase('tr').includes(q))
+  const favorites=new Set(S.favorites||[])
+  $('favoritesOnly').setAttribute('aria-pressed',favoritesOnly)
+  $('draftBuild').disabled=!(selected||c.myChampId)
+  const isFavorite=id=>favorites.has(catalogId(id))
+  const list=[...c.grid].filter(x=>(!favoritesOnly||isFavorite(x.id))&&(!q||x.name.toLocaleLowerCase('tr').includes(q)))
+    .sort((x,y)=>Number(isFavorite(y.id))-Number(isFavorite(x.id))||x.name.localeCompare(y.name,'tr'))
+  if(!list.length){
+    $('grid').innerHTML='<p class="muted" style="grid-column:1/-1">Bu filtreye uygun şampiyon yok.</p>'
+    return
+  }
   $('grid').innerHTML=list.map(x=>{
     const dis=x.status!=='available'
     const icon=x.status==='banned'?'✕':x.status==='locked'?'🔒':''
-    return `<button class="tile ${x.status} ${selected===x.id?'sel':''}" data-id="${x.id}" aria-pressed="${selected===x.id}" ${dis?'disabled':''}>${img(champIcon(x.id))}${icon?`<span class="ic" aria-hidden="true">${icon}</span>`:''}<span>${esc(x.name)}</span></button>`
+    const marked=isFavorite(x.id)
+    const starLabel=`${x.name}: ${marked?'favoriden çıkar':'favoriye ekle'}`
+    return `<div class="tile-wrap"><button class="tile ${x.status} ${selected===x.id?'sel':''}" data-id="${x.id}" aria-pressed="${selected===x.id}" ${dis?'disabled':''}>${img(champIcon(x.id))}${icon?`<span class="ic" aria-hidden="true">${icon}</span>`:''}<span>${esc(x.name)}</span></button>
+      <button class="tile-star" type="button" data-favorite="${catalogId(x.id)}" aria-pressed="${marked}" aria-label="${esc(starLabel)}" title="${esc(starLabel)}">${marked?'★':'☆'}</button></div>`
   }).join('')
 }
 
 function drawBar(){
   const c=S.champSelect, bar=$('bar')
   const ch=c&&c.grid.find(x=>x.id===selected)
-  if(!ch||ch.status!=='available'){selected=0;bar.classList.add('hidden');return}
+  if(!ch||ch.status!=='available'){selected=0;$('draftBuild').disabled=!c?.myChampId;bar.classList.add('hidden');return}
+  if(buildMode){bar.classList.add('hidden');return}
   const ban=c.myTurn==='BAN'
   bar.className='bar'
   bar.innerHTML=`<div class="t"><b>${esc(ch.name)}</b><div class="muted">${c.myTurn?(ban?'Banlamak için onayla':'Kilitlemek için onayla'):'Sıra sende değil'}</div></div>
