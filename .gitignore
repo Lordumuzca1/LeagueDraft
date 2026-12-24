@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-engine/
+config.json
+config.json.tmp
+session-*.json
+swap-log.txt
+timer-log.txt
+runes-probe-*.json
+perks.json
+styles.json
+internet-pairing.bin*
+.env
