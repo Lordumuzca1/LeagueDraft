@@ -6,7 +6,7 @@ Aynı Wi‑Fi ve mobil veri adımları, güvenlik ve sorun giderme için [ayrın
 
 ## Windows ve telefon
 
-1. `LeagueDraft Setup 0.3.0.exe` kurulum dosyasını aç. Bu paket imzasız olduğu için Windows yayımlayıcı uyarısı gösterebilir.
+1. `LeagueDraft Setup 0.3.1.exe` kurulum dosyasını aç. Bu paket imzasız olduğu için Windows yayımlayıcı uyarısı gösterebilir.
 2. Bilgisayarda League of Legends istemcisini aç ve giriş yap. LeagueDraft’ı başlat.
 3. Telefonu bilgisayarla aynı yerel ağa bağla. LeagueDraft penceresindeki QR kodu telefonun kamerasıyla okut ve çıkan bağlantıya dokun. Sayfa doğrudan telefonun tarayıcısında açılır.
 4. LeagueDraft penceresini kapatırsan uygulama Windows bildirim alanında açık kalır. Tamamen kapatmak için simgesine sağ tıkla ve **Çıkış**’ı seç.

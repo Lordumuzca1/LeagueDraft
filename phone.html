@@ -342,13 +342,15 @@ function plain(html){const a=$('app');a.dataset.mode='plain';a.innerHTML=html}
 function fmt(n){return Number(n||0).toLocaleString('tr-TR')}
 
 function profileHtml(){
-  const p=S.profile; if(!p) return ''
-  return `<div class="card profile">${img(`${CD}/v1/profile-icons/${p.iconId}.jpg`,'avatar')}
-    <div><div class="name">${esc(p.name)}</div><div class="muted">Seviye ${p.level}</div></div></div>
+  const p=S.profile
+  if(!p?.name) return box('Profil bekleniyor','League Client’ta hesabın açılınca profil burada görünecek.')
+  const mastery=Array.isArray(p.mastery)?p.mastery:[]
+  return `<div class="card profile">${p.iconId?img(`${CD}/v1/profile-icons/${Number(p.iconId)}.jpg`,'avatar'):''}
+    <div><div class="name">${esc(p.name)}</div>${p.level?`<div class="muted">Seviye ${esc(p.level)}</div>`:''}</div></div>
   <div class="profile-ranks"><div class="card rank"><span class="label">Solo/Duo</span>${img(p.soloEmblem)}<b>${esc(p.solo)}</b></div>
     <div class="card rank"><span class="label">Esnek</span>${img(p.flexEmblem)}<b>${esc(p.flex)}</b></div></div>
-  ${p.mastery.length?`<div class="card"><div class="label">En yüksek ustalıklar</div><div class="mast">
-    ${p.mastery.map(m=>`<div class="m">${img(champIcon(m.id))}<b>${esc(m.name)}</b><span>${fmt(m.points)}</span></div>`).join('')}</div></div>`:''}`
+  ${mastery.length?`<div class="card"><div class="label">En yüksek ustalıklar</div><div class="mast">
+    ${mastery.map(m=>`<div class="m">${img(champIcon(m.id))}<b>${esc(m.name)}</b><span>${fmt(m.points)}</span></div>`).join('')}</div></div>`:''}`
 }
 
 function showNotice(){
@@ -379,7 +381,7 @@ function render(){
     case 'Reconnect': return plain(box('Oyuna geri dönebilirsin','Maç hâlâ sürüyor.'))
     case 'WaitingForStats': case 'PreEndOfGame': case 'EndOfGame': return plain(box('Maç bitti','Sonuçlar bekleniyor...')+profileHtml())
     case 'TerminatedInError': return plain(box('Oyun beklenmedik şekilde kapandı')+profileHtml())
-    default: return plain(profileHtml()||box('Hazır','Profil yükleniyor...'))
+    default: return plain(profileHtml())
   }
 }
 

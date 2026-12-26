@@ -192,14 +192,6 @@ function formatRank(solo: any): string {
   return `${solo.tier} ${solo.division} | ${solo.leaguePoints} LP | ${solo.wins}G ${solo.losses}M`
 }
 
-async function printProfile() {
-  const me = await lcu('GET', '/lol-summoner/v1/current-summoner')
-  if (!me) return console.log('Profil okunamadı')
-  console.log(`Sihirdar: ${me.gameName}#${me.tagLine} | Seviye: ${me.summonerLevel}`)
-  const ranked = await lcu('GET', '/lol-ranked/v1/current-ranked-stats')
-  console.log('Solo/Duo:', formatRank(ranked?.queueMap?.RANKED_SOLO_5x5))
-}
-
 // ---------- Şampiyon verisi ----------
 
 async function loadChampionData() {
@@ -504,8 +496,6 @@ function setPhase(next: Phase) {
     lastRuneRecs = null
     timerKey = ''
   }
-  // Maç bitince rank/LP güncellensin
-  if (next === 'EndOfGame') setTimeout(() => loadProfile().catch(() => {}), 5000)
   scheduleBroadcast()
 }
 
@@ -547,25 +537,82 @@ async function runSession() {
   credentials = await authenticate({ awaitConnection: true })
   console.log('Bağlandı!')
   lcuConnected = true
+  scheduleBroadcast()
 
   await sleep(1500)
-  await printProfile()
   await loadChampionData()
-  await loadProfile()
 
   const ws = await createWebSocketConnection({
     authenticationOptions: { awaitConnection: true },
   })
+  let active = true
+  let profileTimer: NodeJS.Timeout | undefined
+  let profilePending = false
+  let profileQueued = false
+  let profileRevision = 0
+
+  function requestProfile(delay = 0) {
+    if (!active) return
+    clearTimeout(profileTimer)
+    profileTimer = setTimeout(async () => {
+      profileTimer = undefined
+      if (!active) return
+      if (profilePending) {
+        profileQueued = true
+        return
+      }
+      const revision = profileRevision
+      profilePending = true
+      try {
+        await loadProfile(() => active && revision === profileRevision)
+      } catch (error) {
+        console.log('[Profil] Profil okunamadı:', (error as Error).message)
+      } finally {
+        profilePending = false
+        if (profileQueued) {
+          profileQueued = false
+          requestProfile()
+        } else if (!profile && !profileTimer) {
+          requestProfile(4000)
+        }
+      }
+    }, delay)
+  }
+
   const closed = new Promise<void>((resolve) => {
-    ws.on('close', () => resolve())
-    ws.on('error', () => resolve())
+    function endSession() {
+      active = false
+      clearTimeout(profileTimer)
+      resolve()
+    }
+    ws.once('close', endSession)
+    ws.once('error', endSession)
   })
+
+  ws.subscribe('/lol-summoner/v1/current-summoner', (data, event) => {
+    const name = profileName(data)
+    const deleted = event && 'eventType' in event && event.eventType === 'Delete'
+    if (!name && !deleted) return
+    if (name !== profile?.name) {
+      profileRevision++
+      profile = null
+      scheduleBroadcast()
+    }
+    requestProfile(name ? 0 : 4000)
+  })
+  requestProfile()
+
+  function updatePhase(next: string) {
+    const previous = state.phase
+    setPhase(next)
+    if (next === 'EndOfGame' && previous !== next) requestProfile(5000)
+  }
 
   let phaseReceived = false
   ws.subscribe('/lol-gameflow/v1/gameflow-phase', (data: string | null) => {
     if (typeof data !== 'string') return
     phaseReceived = true
-    setPhase(data)
+    updatePhase(data)
   })
 
   ws.subscribe('/lol-matchmaking/v1/ready-check', (data: any) => {
@@ -581,7 +628,7 @@ async function runSession() {
   ws.subscribe('/lol-champ-select/v1/session', (data: any) => onSession(data))
 
   const initial = await lcu('GET', '/lol-gameflow/v1/gameflow-phase')
-  if (!phaseReceived && typeof initial === 'string') setPhase(initial)
+  if (active && !phaseReceived && typeof initial === 'string') updatePhase(initial)
   scheduleBroadcast()
   if (state.phase === 'ReadyCheck') {
     const round = readyRound
@@ -1016,13 +1063,34 @@ function setNotice(n: { text: string; kind: string } | null) {
   notice = { ...n, at: Date.now() }
 }
 
-// Profil: ad, seviye, rank, en yüksek ustalıklar
-async function loadProfile() {
-  const connection = credentials
+function profileName(summoner: any): string {
+  const gameName = typeof summoner?.gameName === 'string' ? summoner.gameName.trim() : ''
+  const tag = typeof summoner?.tagLine === 'string' ? summoner.tagLine.trim() : ''
+  if (gameName) return tag ? `${gameName}#${tag}` : gameName
+  return typeof summoner?.displayName === 'string' ? summoner.displayName.trim() : ''
+}
+
+// Profil kimliği, lig ve ustalık istekleri tamamlanmadan telefona gönderilir.
+async function loadProfile(isCurrent: () => boolean) {
   const me = await lcu('GET', '/lol-summoner/v1/current-summoner')
-  if (!me) return
-  const ranked = await lcu('GET', '/lol-ranked/v1/current-ranked-stats')
-  const mastery = await lcu('GET', '/lol-champion-mastery/v1/local-player/champion-mastery')
+  const name = profileName(me)
+  if (!name || !isCurrent()) return
+  const previous = profile?.name === name ? profile : null
+  const identity = { name, level: me.summonerLevel, iconId: me.profileIconId }
+  profile = {
+    ...identity,
+    solo: previous?.solo ?? 'Yükleniyor…',
+    flex: previous?.flex ?? 'Yükleniyor…',
+    soloEmblem: previous?.soloEmblem ?? null,
+    flexEmblem: previous?.flexEmblem ?? null,
+    mastery: previous?.mastery ?? [],
+  }
+  scheduleBroadcast()
+  const [ranked, mastery] = await Promise.all([
+    lcu('GET', '/lol-ranked/v1/current-ranked-stats'),
+    lcu('GET', '/lol-champion-mastery/v1/local-player/champion-mastery'),
+  ])
+  if (!isCurrent()) return
   const names = new Map(champions.map((c) => [c.id, c.name]))
   const top = Array.isArray(mastery)
     ? [...mastery]
@@ -1034,19 +1102,20 @@ async function loadProfile() {
           points: m.championPoints,
           level: m.championLevel,
         }))
-    : []
-  if (!lcuConnected || credentials !== connection) return
+    : profile.mastery
   const solo = ranked?.queueMap?.RANKED_SOLO_5x5
   const flex = ranked?.queueMap?.RANKED_FLEX_SR
   profile = {
-    name: `${me.gameName}#${me.tagLine}`,
-    level: me.summonerLevel,
-    iconId: me.profileIconId,
-    solo: formatRank(solo),
-    flex: formatRank(flex),
-    soloEmblem: rankEmblem(solo?.tier),
-    flexEmblem: rankEmblem(flex?.tier),
+    ...identity,
+    solo: ranked ? formatRank(solo) : previous?.solo ?? 'Alınamadı',
+    flex: ranked ? formatRank(flex) : previous?.flex ?? 'Alınamadı',
+    soloEmblem: ranked ? rankEmblem(solo?.tier) : previous?.soloEmblem ?? null,
+    flexEmblem: ranked ? rankEmblem(flex?.tier) : previous?.flexEmblem ?? null,
     mastery: top,
+  }
+  if (!previous && !process.env.LD_APP_DIR) {
+    console.log(`Sihirdar: ${name} | Seviye: ${identity.level}`)
+    console.log('Solo/Duo:', profile.solo)
   }
   scheduleBroadcast()
 }

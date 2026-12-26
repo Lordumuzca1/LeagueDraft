@@ -1,4 +1,4 @@
-# LeagueDraft 0.3.0 kurulum ve erişim rehberi
+# LeagueDraft 0.3.1 kurulum ve erişim rehberi
 
 | Nereden bağlanacaksın? | Ne gerekiyor? | Windows uygulamasındaki sekme |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Bu kontroller geliştirme ortamında sınandı. Bağımsız bir güvenlik deneti
 ## 1. Windows’a kur
 
 1. Saatin yanındaki bildirim alanında eski LeagueDraft açıksa simgesine sağ tıkla ve **Çıkış**’ı seç. Simge gizliyse yukarı oku aç. Pencerenin sağ üstündeki **X**, uygulamayı bildirim alanına küçültür.
-2. `LeagueDraft Setup 0.3.0.exe` dosyasını aç ve kurulum adımlarını tamamla. Bu sürüm imzasızdır. Elindeki dosyanın bu proje için hazırlanan kurulum dosyası olduğunu doğrula.
+2. `LeagueDraft Setup 0.3.1.exe` dosyasını aç ve kurulum adımlarını tamamla. Bu sürüm imzasızdır. Elindeki dosyanın bu proje için hazırlanan kurulum dosyası olduğunu doğrula.
 3. League of Legends istemcisini aç ve kendi hesabına normal şekilde giriş yap. Ardından Windows Başlat menüsünden **LeagueDraft**’ı aç. Uygulamada **League Client bağlı** durumunu bekle.
 4. Bilgisayarın açık ve uyanık kalmalı. League Client ve LeagueDraft açık kaldığı sürece LeagueDraft penceresini bildirim alanına küçültebilirsin.
 
